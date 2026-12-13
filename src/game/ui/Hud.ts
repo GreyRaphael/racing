@@ -14,6 +14,7 @@ export class Hud {
   private readonly bestLap = this.require<HTMLElement>('#best-lap');
   private readonly speed = this.require<HTMLElement>('#speed-value');
   private readonly countdown = this.require<HTMLElement>('#countdown');
+  private readonly startBoostBanner = this.require<HTMLElement>('#start-boost-banner');
   private readonly positionCard = this.require<HTMLElement>('#position-card');
   private readonly position = this.require<HTMLElement>('#position-counter');
   private readonly leaderName = this.require<HTMLElement>('#leader-name');
@@ -37,6 +38,8 @@ export class Hud {
   private lastDriftState = '';
   private lastCountdownText = '';
   private lastCountdownHidden = true;
+  private lastCountdownArmed = false;
+  private lastStartBoostBannerHidden = true;
   private lastPositionKey = '';
   private lastLeaderText = '';
   private lastGhostTargetText = '';
@@ -92,6 +95,10 @@ export class Hud {
   hide(): void {
     this.root.classList.add('hidden');
     this.pauseOverlay.classList.add('hidden');
+    this.countdown.classList.remove('armed');
+    this.startBoostBanner.classList.add('hidden');
+    this.lastCountdownArmed = false;
+    this.lastStartBoostBannerHidden = true;
   }
 
   refreshRecord(trackId: TrackId = this.activeTrackId): void {
@@ -148,6 +155,16 @@ export class Hud {
     if (countdownText !== this.lastCountdownText) {
       this.lastCountdownText = countdownText;
       this.countdown.textContent = countdownText;
+    }
+    const countdownArmed = isCountdown && race.startBoostState === 'armed';
+    if (countdownArmed !== this.lastCountdownArmed) {
+      this.lastCountdownArmed = countdownArmed;
+      this.countdown.classList.toggle('armed', countdownArmed);
+    }
+    const startBoostHidden = !(race.phase === 'racing' && race.startBoostFeedbackTimer > 0);
+    if (startBoostHidden !== this.lastStartBoostBannerHidden) {
+      this.lastStartBoostBannerHidden = startBoostHidden;
+      this.startBoostBanner.classList.toggle('hidden', startBoostHidden);
     }
 
     if (race.mode === 'race') {

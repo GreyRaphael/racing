@@ -213,6 +213,7 @@ export class GhostKart {
       shadowSegments: 16,
       shadowY: -0.2,
       castShadow: false,
+      includeExhaust: false,
     });
     this.wheelMeshes = parts.wheelMeshes;
     this.frontWheelGroup = parts.frontWheelGroup;

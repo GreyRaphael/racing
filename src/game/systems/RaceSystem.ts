@@ -6,6 +6,16 @@ import { TimeTrialRecord, TimeTrialRecords } from '../../storage/TimeTrialRecord
 
 export type RaceMode = 'time-trial' | 'race';
 export type RacePhase = 'menu' | 'countdown' | 'racing' | 'results';
+export type StartBoostState = 'waiting' | 'early' | 'armed' | 'triggered' | 'missed';
+
+export const START_BOOST_CONFIG = {
+  windowSeconds: 0.85,
+  earlyLockSeconds: 1.05,
+  duration: 1.15,
+  strength: 9.5,
+  speedBonus: 11.0,
+  feedbackSeconds: 1.4,
+} as const;
 
 export interface RankingEntry {
   name: string;
@@ -28,7 +38,10 @@ export class RaceSystem {
   elapsedTime = 0;
   lapElapsedTime = 0;
   countdownTimer = 0;
+  startBoostState: StartBoostState = 'waiting';
+  startBoostFeedbackTimer = 0;
   result: RaceResult | null = null;
+  private startBoostJustTriggered = false;
   private _trackId: TrackId = 'meadow';
   private readonly lastProgress = new Map<Kart, number>();
   private readonly hasLeftStart = new Map<Kart, boolean>();
@@ -64,6 +77,9 @@ export class RaceSystem {
     this.mode = mode;
     this.phase = 'countdown';
     this.countdownTimer = 3;
+    this.startBoostState = 'waiting';
+    this.startBoostFeedbackTimer = 0;
+    this.startBoostJustTriggered = false;
     this.elapsedTime = 0;
     this.lapElapsedTime = 0;
     this.lapTimes.length = 0;
@@ -91,6 +107,27 @@ export class RaceSystem {
     });
   }
 
+  updateStartBoostInput(throttle: boolean): void {
+    if (this.phase !== 'countdown') return;
+    if (this.countdownTimer > START_BOOST_CONFIG.earlyLockSeconds) {
+      if (throttle) this.startBoostState = 'early';
+    } else if (this.countdownTimer <= START_BOOST_CONFIG.windowSeconds) {
+      if (throttle && this.startBoostState === 'waiting') {
+        this.startBoostState = 'armed';
+      } else if (!throttle && (this.startBoostState === 'early' || this.startBoostState === 'armed')) {
+        this.startBoostState = 'waiting';
+      }
+    } else if (!throttle && this.startBoostState === 'early') {
+      this.startBoostState = 'waiting';
+    }
+  }
+
+  consumeStartBoostTriggered(): boolean {
+    if (!this.startBoostJustTriggered) return false;
+    this.startBoostJustTriggered = false;
+    return true;
+  }
+
   update(delta: number): void {
     if (this.phase === 'countdown') {
       this.countdownTimer = Math.max(0, this.countdownTimer - delta);
@@ -103,10 +140,26 @@ export class RaceSystem {
           this.hasLeftStart.set(kart, false);
           this.checkpointStage.set(kart, 0);
         });
+        if (this.startBoostState === 'armed') {
+          this.player.applyBoost(
+            START_BOOST_CONFIG.duration,
+            START_BOOST_CONFIG.strength,
+            START_BOOST_CONFIG.speedBonus,
+            'start',
+          );
+          this.startBoostState = 'triggered';
+          this.startBoostFeedbackTimer = START_BOOST_CONFIG.feedbackSeconds;
+          this.startBoostJustTriggered = true;
+        } else {
+          this.startBoostState = 'missed';
+        }
       }
       return;
     }
     if (this.phase !== 'racing') return;
+    if (this.startBoostFeedbackTimer > 0) {
+      this.startBoostFeedbackTimer = Math.max(0, this.startBoostFeedbackTimer - delta);
+    }
     this.elapsedTime += delta;
     this.lapElapsedTime += delta;
     for (const kart of this.karts) this.processLap(kart);
@@ -187,6 +240,10 @@ export class RaceSystem {
       totalLaps: this.totalLaps,
       ranking: this.getRanking(),
       result: this.result,
+      startBoost: {
+        state: this.startBoostState,
+        feedbackTimer: this.startBoostFeedbackTimer,
+      },
     };
   }
 

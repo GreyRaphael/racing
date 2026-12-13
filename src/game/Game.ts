@@ -11,6 +11,8 @@ import { InputSystem } from './systems/InputSystem';
 import { ParticleSystem } from './systems/ParticleSystem';
 import { RaceMode, RaceSystem } from './systems/RaceSystem';
 import { GhostFinishResult, GhostSystem } from './systems/GhostSystem';
+import { SkidMarkSystem } from './systems/SkidMarkSystem';
+import { WeatherSystem } from './systems/WeatherSystem';
 import { Hud } from './ui/Hud';
 import { Menu } from './ui/Menu';
 import { Minimap } from './ui/Minimap';
@@ -27,6 +29,8 @@ export class Game {
   readonly records = new TimeTrialRecords();
   readonly audio = new AudioSystem();
   readonly particles = new ParticleSystem();
+  readonly skidMarks = new SkidMarkSystem();
+  readonly weather = new WeatherSystem('meadow');
   readonly player = new PlayerKart(this.track);
   readonly ai: AiKart[] = [
     new AiKart('小蓝', COLORS.blue, this.track, { speed: 19.5, lookahead: 0.026, steeringBias: -0.025 }),
@@ -70,7 +74,8 @@ export class Game {
     this.scene.background = new THREE.Color(initialTheme.sky);
     this.scene.fog = new THREE.Fog(initialTheme.fog, initialTheme.fogNear, initialTheme.fogFar);
     this.setupLighting();
-    this.scene.add(this.environment.group, this.track.group, this.particles.group);
+    this.skidMarks.setTrackTheme(this.activeTrackId);
+    this.scene.add(this.environment.group, this.track.group, this.particles.group, this.skidMarks.mesh, this.weather.points);
     this.scene.add(this.player.group);
     for (const kart of this.ai) {
       kart.group.visible = false;
@@ -143,6 +148,9 @@ export class Game {
     this.sunlight.intensity = theme.sunlightIntensity;
     this.sunlightOffset.set(...theme.sunlightPos);
     this.particles.setDustColor(theme.dustColor);
+    this.skidMarks.clear();
+    this.skidMarks.setTrackTheme(trackId);
+    this.weather.setTrack(trackId);
 
     // Re-bind systems
     this.player.setTrack(this.track);
@@ -168,6 +176,7 @@ export class Game {
     this.audio.initialize();
     this.audio.resume();
     this.race.begin(mode);
+    this.skidMarks.clear();
     this.ghostSystem.beginRace(mode);
     this.lastGhostResult = null;
     this.lastCountdownNumber = 0;
@@ -187,6 +196,7 @@ export class Game {
     this.audio.stopEngine();
     this.results.hide();
     this.hud.hide();
+    this.skidMarks.clear();
     this.ghostSystem.beginRace('menu');
     this.menu.show();
     for (const kart of this.ai) kart.group.visible = false;
@@ -222,6 +232,7 @@ export class Game {
 
     this.environment.update(delta);
     this.track.update(delta);
+    this.weather.update(delta, this.player.position);
 
     const canDrive = this.race.isDrivingAllowed();
     const allKarts = this.race.karts;
@@ -252,9 +263,11 @@ export class Game {
               'pad',
             );
             kart.boostPadCooldown = BOOST_PAD_CONFIG.cooldown;
+            kart.updateVisual(0);
             this.particles.burst(kart.position);
             if (kart === this.player) {
               this.audio.boost();
+              this.cameraSystem.addShake(0.16, 0.22);
               playerPadBoosted = true;
             }
           }
@@ -265,7 +278,10 @@ export class Game {
       for (const [kart, result] of collisionResolution.results) {
         if (result.fenceHit && kart.collisionCooldown <= 0) {
           kart.collisionCooldown = 0.18;
-          if (kart === this.player) this.audio.collision();
+          if (kart === this.player) {
+            this.audio.collision();
+            this.cameraSystem.addShake(0.26, 0.22);
+          }
           this.particles.burst(kart.position);
         } else if (result.grassEntered && kart === this.player) {
           this.audio.grass();
@@ -285,13 +301,17 @@ export class Game {
           collision.rear.yaw = collision.rearYaw;
           collision.rear.updateVisual(0);
           collision.front.destroyFor(3);
-          if (collision.rear === this.player) this.audio.collision();
+          if (collision.rear === this.player) {
+            this.audio.collision();
+            this.cameraSystem.addShake(0.35, 0.26);
+          }
           this.particles.burst(collision.front.position);
         } else {
           const involvesPlayer = collision.front === this.player || collision.rear === this.player;
           if (involvesPlayer && this.player.collisionCooldown <= 0) {
             this.player.collisionCooldown = 0.18;
             this.audio.collision();
+            this.cameraSystem.addShake(0.35, 0.26);
             this.particles.burst(this.player.position);
           } else if (!involvesPlayer && collision.front.collisionCooldown <= 0) {
             collision.front.collisionCooldown = 0.18;
@@ -301,9 +321,24 @@ export class Game {
         }
       }
       if (this.player.isDrifting && canDrive) this.audio.drift();
-      if (!playerPadBoosted && this.player.boostTimer > 0 && this.lastBoostTimer === 0) this.audio.boost();
+      if (!playerPadBoosted && this.player.boostTimer > 0 && this.lastBoostTimer === 0) {
+        this.audio.boost();
+        const boostShake = this.player.boostSource === 'start' || this.player.boostSource === 'nitro' ? 0.30 : 0.16;
+        this.cameraSystem.addShake(boostShake, 0.22);
+      }
       this.lastBoostTimer = this.player.boostTimer;
+      if (this.race.phase === 'countdown') {
+        this.race.updateStartBoostInput(this.input.state.throttle);
+      }
       this.race.update(delta);
+      if (this.race.consumeStartBoostTriggered()) {
+        this.player.updateVisual(0);
+        this.lastBoostTimer = this.player.boostTimer;
+        this.audio.startBoost();
+        this.particles.burst(this.player.position);
+        this.cameraSystem.addShake(0.30, 0.22);
+      }
+      this.skidMarks.update(allKarts, canDrive && this.input.state.brake);
       const updatedPlayerProgress = this.race.getKartRaceProgress(this.player);
       const isGhostActive = this.race.isDrivingAllowed() || (this.player.finished && this.lastPhase === 'racing');
       this.ghostSystem.update(delta, this.race.elapsedTime, this.player, isGhostActive, this.race.mode, updatedPlayerProgress);
@@ -407,6 +442,9 @@ export class Game {
           position: { x: position.x, y: position.y, z: position.z },
         })),
         turnChevrons: { count: this.track.turnChevrons.length },
+        cameraShake: this.cameraSystem.getShakeDebugState(),
+        skidMarks: this.skidMarks.getDebugState(),
+        weather: this.weather.getDebugState(),
         player: this.player.getDebugState(),
         karts: this.race.karts.map((kart) => kart.getDebugState()),
         ghost: this.ghostSystem.getDebugState(),
@@ -454,6 +492,10 @@ export class Game {
         this.menu.setGhostEnabled(enabled);
         return true;
       },
+      setCameraShakeEnabled: (enabled: boolean) => {
+        this.cameraSystem.setShakeEnabled(enabled);
+        return true;
+      },
     };
   }
 
@@ -479,6 +521,8 @@ export class Game {
     this.track.dispose();
     this.environment.dispose();
     this.particles.dispose();
+    this.skidMarks.dispose();
+    this.weather.dispose();
     this.audio.dispose();
     this.renderer.dispose();
     if (import.meta.env.DEV) delete window.__gameDebug;

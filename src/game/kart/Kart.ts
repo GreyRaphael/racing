@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BoostSource, COLORS, clamp, damp, shortestAngle } from '../constants';
 import { Track } from '../track/Track';
 import { disposeObject3DResources } from '../track/meshBatcher';
-import { buildKartVisual } from './kartVisual';
+import { ExhaustFlameRig, buildKartVisual } from './kartVisual';
 
 export interface KartDebugState {
   name: string;
@@ -22,6 +22,7 @@ export interface KartDebugState {
   boostTimer: number;
   boostStrength: number;
   boostSource: BoostSource;
+  exhaustFlameActive: boolean;
 }
 
 export class Kart {
@@ -46,6 +47,9 @@ export class Kart {
   boostStrength = 0;
   boostSource: BoostSource = 'none';
   boostPadCooldown = 0;
+  exhaustFlameActive = false;
+  exhaust?: ExhaustFlameRig;
+  private flamePhase = 0;
   private recoveryTimer = 0;
   private recoveryProgress = 0;
   private recoveryLateral = 0;
@@ -117,7 +121,9 @@ export class Kart {
     this.boostStrength = 0;
     this.boostSource = 'none';
     this.boostPadCooldown = 0;
+    this.exhaustFlameActive = false;
     this.group.visible = true;
+    this.updateExhaustVisual(0);
   }
 
   applyBoost(duration: number, strength: number, speedBonus = 0, source: BoostSource = 'drift'): void {
@@ -193,7 +199,9 @@ export class Kart {
     this.boostTimer = 0;
     this.boostStrength = 0;
     this.boostSource = 'none';
+    this.exhaustFlameActive = false;
     this.group.visible = false;
+    this.updateExhaustVisual(0);
   }
 
   updateRecovery(delta: number): boolean {
@@ -229,6 +237,41 @@ export class Kart {
     this.group.rotation.z = damp(this.group.rotation.z, targetLean, 8, Math.max(0.001, delta));
     for (const wheel of this.wheelMeshes) wheel.rotation.x -= this.speed * Math.max(0.001, delta) * 1.5;
     this.frontWheelGroup.rotation.y = -this.steering * 0.32;
+    this.updateExhaustVisual(delta);
+  }
+
+  private updateExhaustVisual(delta: number): void {
+    this.flamePhase += delta * 46;
+    const active = Boolean(this.exhaust) && this.boostTimer > 0 && !this.destroyed;
+    this.exhaustFlameActive = active;
+    if (!this.exhaust) return;
+
+    for (const mesh of this.exhaust.outerMeshes) mesh.visible = active;
+    for (const mesh of this.exhaust.innerMeshes) mesh.visible = active;
+    if (!active) return;
+
+    if (this.boostSource === 'pad') {
+      this.exhaust.outerMaterial.color.setHex(0x20e0ff);
+      this.exhaust.innerMaterial.color.setHex(0xd8ffff);
+    } else if (this.boostSource === 'nitro') {
+      this.exhaust.outerMaterial.color.setHex(0x1c7cff);
+      this.exhaust.innerMaterial.color.setHex(0xaee8ff);
+    } else {
+      this.exhaust.outerMaterial.color.setHex(0xff7b1c);
+      this.exhaust.innerMaterial.color.setHex(0xfff1a8);
+    }
+
+    const boostScale = this.boostSource === 'nitro' || this.boostSource === 'start' ? 1.3 : 1.0;
+    const lengthScale = (0.78 + Math.sin(this.flamePhase) * 0.28) * boostScale;
+    const widthScale = 0.92 + Math.cos(this.flamePhase * 1.3) * 0.1;
+    const innerLengthScale = lengthScale * (0.9 + Math.sin(this.flamePhase * 1.7) * 0.12);
+
+    for (const mesh of this.exhaust.outerMeshes) {
+      mesh.scale.set(widthScale, lengthScale, widthScale);
+    }
+    for (const mesh of this.exhaust.innerMeshes) {
+      mesh.scale.set(widthScale * 0.95, innerLengthScale, widthScale * 0.95);
+    }
   }
 
   getDebugState(): KartDebugState {
@@ -250,6 +293,7 @@ export class Kart {
       boostTimer: this.boostTimer,
       boostStrength: this.boostStrength,
       boostSource: this.boostSource,
+      exhaustFlameActive: this.exhaustFlameActive,
     };
   }
 
@@ -268,5 +312,6 @@ export class Kart {
     });
     this.wheelMeshes = parts.wheelMeshes;
     this.frontWheelGroup = parts.frontWheelGroup;
+    this.exhaust = parts.exhaust;
   }
 }

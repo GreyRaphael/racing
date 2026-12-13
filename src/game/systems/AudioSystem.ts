@@ -65,6 +65,38 @@ export class AudioSystem {
   countdown(): void { this.playThrottled('countdown', 440, 0.09, 0); }
   countdownGo(): void { this.playThrottled('countdown-go', 880, 0.16, 0); }
   boost(): void { this.playThrottled('boost', 580, 0.14, 0.25); }
+  startBoost(): void {
+    if (this.muted) return;
+    const nowSec = performance.now() / 1000;
+    if ((this.lastPlayed.get('start-boost') ?? -Infinity) + 0.4 > nowSec) return;
+    this.lastPlayed.set('start-boost', nowSec);
+    if (!this.context) return;
+
+    const now = this.context.currentTime;
+    const osc1 = this.context.createOscillator();
+    const osc2 = this.context.createOscillator();
+    const gain = this.context.createGain();
+
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(520, now);
+    osc1.frequency.exponentialRampToValueAtTime(1040, now + 0.24);
+
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(780, now + 0.04);
+    osc2.frequency.exponentialRampToValueAtTime(1560, now + 0.28);
+
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(this.context.destination);
+
+    osc1.start(now);
+    osc2.start(now + 0.04);
+    osc1.stop(now + 0.25);
+    osc2.stop(now + 0.29);
+  }
   finish(): void { this.playThrottled('finish', 740, 0.18, 0); }
   collision(): void { this.playThrottled('collision', 115, 0.1, 0.12); }
   grass(): void { this.playThrottled('grass', 82, 0.045, 0.16); }

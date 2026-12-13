@@ -15,6 +15,7 @@ declare global {
       getStorage: (trackId?: TrackId) => unknown;
       getGhostStorage: (trackId?: TrackId) => unknown;
       setGhostEnabled: (enabled: boolean) => boolean;
+      setCameraShakeEnabled: (enabled: boolean) => boolean;
     };
   }
 }

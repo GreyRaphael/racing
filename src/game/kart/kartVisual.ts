@@ -11,11 +11,20 @@ export interface KartVisualPalette {
   shadowSegments: number;
   shadowY: number;
   castShadow: boolean;
+  includeExhaust?: boolean;
+}
+
+export interface ExhaustFlameRig {
+  outerMeshes: THREE.Mesh[];
+  innerMeshes: THREE.Mesh[];
+  outerMaterial: THREE.MeshBasicMaterial;
+  innerMaterial: THREE.MeshBasicMaterial;
 }
 
 export interface KartVisualParts {
   wheelMeshes: THREE.Mesh[];
   frontWheelGroup: THREE.Group;
+  exhaust?: ExhaustFlameRig;
 }
 
 export function buildKartVisual(targetGroup: THREE.Group, palette: KartVisualPalette): KartVisualParts {
@@ -84,5 +93,56 @@ export function buildKartVisual(targetGroup: THREE.Group, palette: KartVisualPal
     targetGroup.add(light);
   }
 
-  return { wheelMeshes, frontWheelGroup };
+  let exhaust: ExhaustFlameRig | undefined;
+  if (palette.includeExhaust !== false) {
+    const pipeGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.28, 6);
+    const outerGeo = new THREE.ConeGeometry(0.14, 0.85, 6);
+    outerGeo.translate(0, 0.85 / 2, 0);
+    const innerGeo = new THREE.ConeGeometry(0.075, 0.52, 6);
+    innerGeo.translate(0, 0.52 / 2, 0);
+
+    const outerMaterial = new THREE.MeshBasicMaterial({
+      color: 0xff7b1c,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const innerMaterial = new THREE.MeshBasicMaterial({
+      color: 0xfff1a8,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    const outerMeshes: THREE.Mesh[] = [];
+    const innerMeshes: THREE.Mesh[] = [];
+
+    for (const x of [-0.34, 0.34]) {
+      const pipe = new THREE.Mesh(pipeGeo, palette.dark);
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(x, 0.38, 1.12);
+      pipe.castShadow = palette.castShadow;
+      targetGroup.add(pipe);
+
+      const outerFlame = new THREE.Mesh(outerGeo, outerMaterial);
+      outerFlame.rotation.x = Math.PI / 2;
+      outerFlame.position.set(x, 0.38, 1.24);
+      outerFlame.visible = false;
+      targetGroup.add(outerFlame);
+      outerMeshes.push(outerFlame);
+
+      const innerFlame = new THREE.Mesh(innerGeo, innerMaterial);
+      innerFlame.rotation.x = Math.PI / 2;
+      innerFlame.position.set(x, 0.38, 1.24);
+      innerFlame.visible = false;
+      targetGroup.add(innerFlame);
+      innerMeshes.push(innerFlame);
+    }
+
+    exhaust = { outerMeshes, innerMeshes, outerMaterial, innerMaterial };
+  }
+
+  return { wheelMeshes, frontWheelGroup, exhaust };
 }
