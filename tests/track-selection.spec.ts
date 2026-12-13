@@ -117,11 +117,12 @@ test('全部新地图个人计时赛能独立记录成绩并持久化', async ({
   await selectTrack(page, 'citadel');
   await expect(page.locator('#menu-record')).not.toContainText('暂无记录');
 
-  // Verify other records remain independent
+  // Verify other records remain independent (must have no recorded best time)
   for (const track of ['atoll', 'autumn', 'lava', 'sakura', 'crystal'] as TrackName[]) {
     await selectTrack(page, track);
-    const storage = await page.evaluate((id) => window.__gameDebug?.getStorage(id), track);
+    const storage = await page.evaluate((id) => window.__gameDebug?.getStorage(id), track) as { bestTotalTime: number | null };
     expect(storage).toBeDefined();
+    expect(storage.bestTotalTime).toBeNull();
   }
 });
 
@@ -133,5 +134,14 @@ test('全量9大赛道的所有景观植物均不侵入赛道', async ({ page })
     await selectTrack(page, track.id);
     const state = await debugState(page);
     expect(state.trackId).toBe(track.id);
+    const clearance = state.sceneryClearance as {
+      propCount: number;
+      minDistanceToCenter: number;
+      minLateralOffset: number;
+    };
+    expect(clearance.propCount).toBeGreaterThan(10);
+    // Road half-width is 5.2m, fence is at 6.4m; every placed scenery prop must stay outside >= 8.0m
+    expect(clearance.minDistanceToCenter).toBeGreaterThanOrEqual(8.0);
+    expect(clearance.minLateralOffset).toBeGreaterThanOrEqual(8.0);
   }
 });

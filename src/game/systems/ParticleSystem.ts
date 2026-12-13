@@ -14,11 +14,12 @@ export class ParticleSystem {
   private readonly particles: Particle[] = [];
   private readonly pool: Particle[] = [];
   private dustColor = 0xd8c49a;
+  private readonly sharedGeometry = new THREE.TetrahedronGeometry(0.12, 0);
   private readonly dustMaterial = new THREE.MeshBasicMaterial({ color: 0xd8c49a, transparent: true, opacity: 0.45 });
 
   constructor(maxParticles = 100) {
     for (let i = 0; i < maxParticles; i += 1) {
-      const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.12, 0), this.dustMaterial.clone());
+      const mesh = new THREE.Mesh(this.sharedGeometry, this.dustMaterial.clone());
       mesh.visible = false;
       this.group.add(mesh);
       this.pool.push({ mesh, velocity: new THREE.Vector3(), age: 0, lifetime: 1 });
@@ -55,7 +56,11 @@ export class ParticleSystem {
     const material = particle.mesh.material as THREE.MeshBasicMaterial;
     material.color.set(kart.isDrifting ? 0xffd05e : this.dustColor);
     material.opacity = kart.isDrifting ? 0.8 : 0.45;
-    particle.mesh.position.copy(kart.position).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.25, (Math.random() - 0.5) * 0.8));
+    particle.mesh.position.set(
+      kart.position.x + (Math.random() - 0.5) * 0.8,
+      kart.position.y + 0.25,
+      kart.position.z + (Math.random() - 0.5) * 0.8,
+    );
     particle.mesh.rotation.set(Math.random(), Math.random(), Math.random());
     particle.velocity.set((Math.random() - 0.5) * 1.5, 1.1 + Math.random() * 1.5, (Math.random() - 0.5) * 1.5);
     particle.age = 0;
@@ -81,13 +86,12 @@ export class ParticleSystem {
 
   dispose(): void {
     for (const p of this.pool) {
-      p.mesh.geometry.dispose();
       (p.mesh.material as THREE.Material).dispose();
     }
     for (const p of this.particles) {
-      p.mesh.geometry.dispose();
       (p.mesh.material as THREE.Material).dispose();
     }
+    this.sharedGeometry.dispose();
     this.dustMaterial.dispose();
     this.group.clear();
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GRASS_FENCE_LIMIT, ROAD_HALF_WIDTH, TRACK_CONFIGS, TRACK_SAMPLE_COUNT, TrackConfig, UP, wrapProgress } from '../constants';
+import { disposeObject3DResources } from './meshBatcher';
 
 export interface TrackSample {
   position: THREE.Vector3;
@@ -23,11 +24,14 @@ export class Track {
   readonly length: number;
   readonly config: TrackConfig;
   private readonly curve: THREE.CatmullRomCurve3;
+  private readonly gridCellSize = 12;
+  private readonly spatialGrid = new Map<number, number[]>();
 
   constructor(config: TrackConfig = TRACK_CONFIGS.meadow) {
     this.config = config;
     this.curve = new THREE.CatmullRomCurve3(config.controls, true, 'centripetal', 0.55);
     this.sampleCurve();
+    this.buildSpatialGrid();
     this.length = this.samples[this.samples.length - 1]?.distance ?? 0;
     this.buildRoad();
   }
@@ -56,18 +60,53 @@ export class Track {
     return { position, tangent: sample.tangent, yaw, pitch };
   }
 
-  getNearest(position: THREE.Vector3): TrackQuery {
+  getNearest(position: THREE.Vector3, hintProgress?: number): TrackQuery {
+    const count = this.samples.length;
     let nearest = this.samples[0];
     let nearestDistance = Number.POSITIVE_INFINITY;
+
+    // Fast path: check a local window around the kart's previous progress first
+    if (hintProgress !== undefined && count > 0) {
+      const centerIndex = Math.floor(wrapProgress(hintProgress) * count) % count;
+      const windowRadius = 14;
+      for (let offset = -windowRadius; offset <= windowRadius; offset += 1) {
+        const idx = (centerIndex + offset + count) % count;
+        const sample = this.samples[idx];
+        const dx = position.x - sample.position.x;
+        const dy = position.y - sample.position.y;
+        const dz = position.z - sample.position.z;
+        const distance = dx * dx + dy * dy + dz * dz;
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = sample;
+        }
+      }
+      // If close to the local window, skip global scan
+      if (nearestDistance <= 14 * 14) {
+        const dx = position.x - nearest.position.x;
+        const dz = position.z - nearest.position.z;
+        const lateralOffset = dx * nearest.lateral.x + dz * nearest.lateral.z;
+        return {
+          sample: nearest,
+          lateralOffset,
+          distanceToCenter: Math.sqrt(nearestDistance),
+        };
+      }
+    }
+
     for (const sample of this.samples) {
-      const distance = sample.position.distanceToSquared(position);
+      const dx = position.x - sample.position.x;
+      const dy = position.y - sample.position.y;
+      const dz = position.z - sample.position.z;
+      const distance = dx * dx + dy * dy + dz * dz;
       if (distance < nearestDistance) {
         nearestDistance = distance;
         nearest = sample;
       }
     }
-    const delta = position.clone().sub(nearest.position);
-    const lateralOffset = delta.dot(nearest.lateral);
+    const dx = position.x - nearest.position.x;
+    const dz = position.z - nearest.position.z;
+    const lateralOffset = dx * nearest.lateral.x + dz * nearest.lateral.z;
     return {
       sample: nearest,
       lateralOffset,
@@ -76,6 +115,9 @@ export class Track {
   }
 
   getNearest2D(x: number, z: number): TrackQuery {
+    const near = this.getNearest2DWithin(x, z, 28);
+    if (near) return near;
+
     let nearest = this.samples[0];
     let nearestDistance = Number.POSITIVE_INFINITY;
     for (const sample of this.samples) {
@@ -95,6 +137,67 @@ export class Track {
       lateralOffset,
       distanceToCenter: Math.sqrt(nearestDistance),
     };
+  }
+
+  /**
+   * Fast spatial-hash 2D nearest query bounded by `maxRadius`.
+   * Returns null immediately if no track sample lies within `maxRadius` in XZ.
+   */
+  getNearest2DWithin(x: number, z: number, maxRadius: number): TrackQuery | null {
+    const cellSize = this.gridCellSize;
+    const cx = Math.floor(x / cellSize);
+    const cz = Math.floor(z / cellSize);
+    const cellRadius = Math.ceil(maxRadius / cellSize);
+    const maxDistSq = maxRadius * maxRadius;
+
+    let nearest: TrackSample | null = null;
+    let nearestDistance = maxDistSq;
+
+    for (let gx = cx - cellRadius; gx <= cx + cellRadius; gx += 1) {
+      for (let gz = cz - cellRadius; gz <= cz + cellRadius; gz += 1) {
+        const bucket = this.spatialGrid.get(this.hashCell(gx, gz));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i += 1) {
+          const sample = this.samples[bucket[i]];
+          const dx = x - sample.position.x;
+          const dz = z - sample.position.z;
+          const distance = dx * dx + dz * dz;
+          if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearest = sample;
+          }
+        }
+      }
+    }
+
+    if (!nearest) return null;
+    const dx = x - nearest.position.x;
+    const dz = z - nearest.position.z;
+    const lateralOffset = dx * nearest.lateral.x + dz * nearest.lateral.z;
+    return {
+      sample: nearest,
+      lateralOffset,
+      distanceToCenter: Math.sqrt(nearestDistance),
+    };
+  }
+
+  private hashCell(cx: number, cz: number): number {
+    return ((cx + 32768) << 16) | ((cz + 32768) & 0xffff);
+  }
+
+  private buildSpatialGrid(): void {
+    this.spatialGrid.clear();
+    const cellSize = this.gridCellSize;
+    for (let i = 0; i < this.samples.length; i += 1) {
+      const pos = this.samples[i].position;
+      const key = this.hashCell(Math.floor(pos.x / cellSize), Math.floor(pos.z / cellSize));
+      let bucket = this.spatialGrid.get(key);
+      if (!bucket) {
+        bucket = [];
+        this.spatialGrid.set(key, bucket);
+      }
+      bucket.push(i);
+    }
   }
 
   isOnRoad(lateralOffset: number): boolean {
@@ -299,24 +402,53 @@ export class Track {
 
   private buildCenterMarkers(): void {
     const markerMaterial = new THREE.MeshStandardMaterial({ color: this.config.theme.marker, roughness: 0.8 });
-    for (let i = 8; i < this.samples.length; i += 18) {
-      const sample = this.samples[i];
-      const marker = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 1.5), markerMaterial);
-      marker.position.copy(sample.position).add(new THREE.Vector3(0, 0.11, 0));
-      marker.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z);
-      this.group.add(marker);
+    const markerIndices: number[] = [];
+    for (let i = 8; i < this.samples.length; i += 18) markerIndices.push(i);
+
+    const markerInstanced = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.16, 0.02, 1.5),
+      markerMaterial,
+      markerIndices.length,
+    );
+    const transform = new THREE.Object3D();
+    for (let idx = 0; idx < markerIndices.length; idx += 1) {
+      const sample = this.samples[markerIndices[idx]];
+      transform.position.set(sample.position.x, sample.position.y + 0.11, sample.position.z);
+      transform.rotation.set(0, Math.atan2(sample.tangent.x, sample.tangent.z), 0);
+      transform.scale.setScalar(1);
+      transform.updateMatrix();
+      markerInstanced.setMatrixAt(idx, transform.matrix);
     }
+    markerInstanced.instanceMatrix.needsUpdate = true;
+    this.group.add(markerInstanced);
 
     const startSample = this.samples[0];
+    const startYaw = Math.atan2(startSample.tangent.x, startSample.tangent.z);
+    const tileGeometry = new THREE.BoxGeometry(1.15, 0.035, 1.4);
+    const lightTileMat = new THREE.MeshStandardMaterial({ color: 0xfaf7e9, roughness: 0.75 });
+    const darkTileMat = new THREE.MeshStandardMaterial({ color: this.config.theme.fencePost, roughness: 0.75 });
+    const lightTiles = new THREE.InstancedMesh(tileGeometry, lightTileMat, 4);
+    const darkTiles = new THREE.InstancedMesh(tileGeometry, darkTileMat, 4);
+    let lightIdx = 0;
+    let darkIdx = 0;
     for (let i = -4; i < 4; i += 1) {
-      const tile = new THREE.Mesh(
-        new THREE.BoxGeometry(1.15, 0.035, 1.4),
-        new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xfaf7e9 : this.config.theme.fencePost, roughness: 0.75 }),
+      transform.position.set(
+        startSample.position.x + startSample.lateral.x * i * 1.13,
+        startSample.position.y + 0.12,
+        startSample.position.z + startSample.lateral.z * i * 1.13,
       );
-      tile.position.copy(startSample.position).addScaledVector(startSample.lateral, i * 1.13).add(new THREE.Vector3(0, 0.12, 0));
-      tile.rotation.y = Math.atan2(startSample.tangent.x, startSample.tangent.z);
-      this.group.add(tile);
+      transform.rotation.set(0, startYaw, 0);
+      transform.scale.setScalar(1);
+      transform.updateMatrix();
+      if (i % 2 === 0) {
+        lightTiles.setMatrixAt(lightIdx++, transform.matrix);
+      } else {
+        darkTiles.setMatrixAt(darkIdx++, transform.matrix);
+      }
     }
+    lightTiles.instanceMatrix.needsUpdate = true;
+    darkTiles.instanceMatrix.needsUpdate = true;
+    this.group.add(lightTiles, darkTiles);
   }
 
   private buildGuardRails(): void {
@@ -392,13 +524,7 @@ export class Track {
   }
 
   dispose(): void {
-    this.group.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.geometry?.dispose();
-        if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
-        else child.material?.dispose();
-      }
-    });
+    disposeObject3DResources(this.group);
     this.group.clear();
   }
 }

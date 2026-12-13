@@ -30,6 +30,7 @@ export class Menu {
   private mode: RaceMode = 'time-trial';
   private trackId: TrackId = 'meadow';
   private ghostEnabled = true;
+  private readonly listeners = new AbortController();
 
   constructor(
     private readonly records: TimeTrialRecords,
@@ -38,22 +39,27 @@ export class Menu {
     private readonly onSelectTrack: (trackId: TrackId) => void,
     private readonly onToggleGhost?: (enabled: boolean) => void,
   ) {
+    const signal = this.listeners.signal;
     const timeTrial = this.require<HTMLButtonElement>('#time-trial-mode');
     const race = this.require<HTMLButtonElement>('#race-mode');
-    timeTrial.addEventListener('click', () => this.selectMode('time-trial'));
-    race.addEventListener('click', () => this.selectMode('race'));
+    timeTrial.addEventListener('click', () => this.selectMode('time-trial'), { signal });
+    race.addEventListener('click', () => this.selectMode('race'), { signal });
 
     ALL_TRACK_IDS.forEach((id) => {
       const btn = this.require<HTMLButtonElement>(`#track-${id}`);
-      btn.addEventListener('click', () => this.selectTrack(id));
+      btn.addEventListener('click', () => this.selectTrack(id), { signal });
     });
 
     this.ghostToggleButton.addEventListener('click', () => {
       this.setGhostEnabled(!this.ghostEnabled);
-    });
+    }, { signal });
 
-    this.startButton.addEventListener('click', () => onStart(this.mode));
+    this.startButton.addEventListener('click', () => onStart(this.mode), { signal });
     this.refreshRecord();
+  }
+
+  dispose(): void {
+    this.listeners.abort();
   }
 
   get selectedMode(): RaceMode { return this.mode; }

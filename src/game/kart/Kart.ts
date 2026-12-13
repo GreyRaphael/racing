@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COLORS, clamp, damp, shortestAngle } from '../constants';
 import { Track } from '../track/Track';
+import { disposeObject3DResources } from '../track/meshBatcher';
 
 export interface KartDebugState {
   name: string;
@@ -166,10 +167,15 @@ export class Kart {
   }
 
   updateTrackQuery(): void {
-    const query = this.track.getNearest(this.position);
+    const query = this.track.getNearest(this.position, this.progress);
     this.progress = query.sample.progress;
     this.lateralOffset = query.lateralOffset;
     this.isOffRoad = !this.track.isOnRoad(query.lateralOffset);
+  }
+
+  dispose(): void {
+    disposeObject3DResources(this.group);
+    this.group.clear();
   }
 
   updateVisual(delta: number): void {

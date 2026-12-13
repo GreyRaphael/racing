@@ -35,6 +35,8 @@ export class RaceSystem {
   private readonly hasLeftStart = new Map<Kart, boolean>();
   private readonly checkpointStage = new Map<Kart, number>();
   private readonly lapTimes: number[] = [];
+  private readonly soloKarts: Kart[];
+  private readonly raceKarts: Kart[];
 
   constructor(
     private track: Track,
@@ -44,6 +46,8 @@ export class RaceSystem {
     trackId: TrackId = 'meadow',
   ) {
     this._trackId = trackId;
+    this.soloKarts = [this.player];
+    this.raceKarts = [this.player, ...this.ai];
   }
 
   get trackId(): TrackId {
@@ -56,7 +60,7 @@ export class RaceSystem {
   }
 
   get karts(): Kart[] {
-    return this.mode === 'race' ? [this.player, ...this.ai] : [this.player];
+    return this.mode === 'race' ? this.raceKarts : this.soloKarts;
   }
 
   begin(mode: RaceMode): void {

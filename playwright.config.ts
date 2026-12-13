@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/unit/**',
   // WebGL contexts compete for the same browser graphics resources; serializing
   // them makes deterministic debug-state assertions more reliable.
   fullyParallel: false,

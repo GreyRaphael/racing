@@ -42,6 +42,7 @@ export class Game {
   private readonly clock = new THREE.Clock();
   private hemisphereLight!: THREE.HemisphereLight;
   private sunlight!: THREE.DirectionalLight;
+  private readonly sunlightOffset = new THREE.Vector3(-35, 62, -28);
   private activeMode: RaceMode = 'time-trial';
   private activeTrackId: TrackId = 'meadow';
   private animationFrame = 0;
@@ -89,6 +90,7 @@ export class Game {
     this.results = new Results(() => this.startRace(this.activeMode), () => this.returnToMenu());
     this.player.placeAt(0.002, 0);
     this.cameraSystem.snapTo(this.player);
+    this.updateShadowFocus();
     window.addEventListener('resize', this.onResize);
     this.installDebugInterface();
   }
@@ -129,7 +131,7 @@ export class Game {
     this.hemisphereLight.intensity = theme.hemisphereIntensity;
     this.sunlight.color.set(theme.sunlightColor);
     this.sunlight.intensity = theme.sunlightIntensity;
-    this.sunlight.position.set(...theme.sunlightPos);
+    this.sunlightOffset.set(...theme.sunlightPos);
     this.particles.setDustColor(theme.dustColor);
 
     // Re-bind systems
@@ -143,6 +145,7 @@ export class Game {
     this.player.resetRaceState();
     this.player.placeAt(0.002, 0);
     this.cameraSystem.snapTo(this.player);
+    this.updateShadowFocus();
     this.hud.refreshRecord(trackId);
     this.menu.refreshRecord();
   }
@@ -247,6 +250,7 @@ export class Game {
       this.audio.update(this.player.speed, this.input.state.throttle);
       this.particles.update(delta, this.player);
       this.cameraSystem.update(delta, this.player);
+      this.updateShadowFocus();
       this.hud.update(this.race, this.player, this.ghostSystem);
     }
 
@@ -289,18 +293,32 @@ export class Game {
     this.hemisphereLight = new THREE.HemisphereLight(0xe4f7ff, 0x6d9a55, 2.2);
     this.scene.add(this.hemisphereLight);
     this.sunlight = new THREE.DirectionalLight(0xfff4cf, 3.8);
-    this.sunlight.position.set(-35, 62, -28);
+    this.sunlight.position.copy(this.sunlightOffset);
     this.sunlight.castShadow = true;
     this.sunlight.shadow.bias = -0.0003;
     this.sunlight.shadow.normalBias = 0.02;
     this.sunlight.shadow.mapSize.set(2048, 2048);
-    this.sunlight.shadow.camera.left = -70;
-    this.sunlight.shadow.camera.right = 70;
-    this.sunlight.shadow.camera.top = 70;
-    this.sunlight.shadow.camera.bottom = -70;
+    this.sunlight.shadow.camera.left = -56;
+    this.sunlight.shadow.camera.right = 56;
+    this.sunlight.shadow.camera.top = 56;
+    this.sunlight.shadow.camera.bottom = -56;
     this.sunlight.shadow.camera.near = 1;
     this.sunlight.shadow.camera.far = 180;
-    this.scene.add(this.sunlight);
+    this.scene.add(this.sunlight, this.sunlight.target);
+  }
+
+  private updateShadowFocus(): void {
+    // Snap shadow target to 1m grid around player so large tracks never clip shadows and edges stay stable
+    const snap = 1;
+    const tx = Math.round(this.player.position.x / snap) * snap;
+    const tz = Math.round(this.player.position.z / snap) * snap;
+    this.sunlight.target.position.set(tx, this.player.position.y, tz);
+    this.sunlight.position.set(
+      tx + this.sunlightOffset.x,
+      this.player.position.y + this.sunlightOffset.y,
+      tz + this.sunlightOffset.z,
+    );
+    this.sunlight.target.updateMatrixWorld();
   }
 
   private resize(): void {
@@ -321,6 +339,7 @@ export class Game {
         input: { ...this.input.state },
         storage: this.records.load(this.activeTrackId),
         ghostStorage: this.ghostSystem.storage.loadGhost(this.activeTrackId),
+        sceneryClearance: this.environment.getSceneryClearance(),
       }),
       advance: (seconds: number) => {
         const safeSeconds = Math.max(0, Math.min(seconds, 120));
@@ -377,10 +396,16 @@ export class Game {
     window.cancelAnimationFrame(this.animationFrame);
     window.removeEventListener('resize', this.onResize);
     this.input.dispose();
+    this.menu.dispose();
+    this.results.dispose();
+    this.player.dispose();
+    for (const kart of this.ai) kart.dispose();
+    this.ghostSystem.ghostKart.dispose();
     this.track.dispose();
     this.environment.dispose();
     this.particles.dispose();
     this.audio.dispose();
     this.renderer.dispose();
+    if (import.meta.env.DEV) delete window.__gameDebug;
   }
 }

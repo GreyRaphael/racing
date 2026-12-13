@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { damp, shortestAngle } from '../constants';
 import { Track } from '../track/Track';
+import { disposeObject3DResources } from '../track/meshBatcher';
 import { GhostData, GhostFrame } from '../../storage/GhostStorage';
 
 export class GhostKart {
@@ -154,6 +155,11 @@ export class GhostKart {
       speed: this.speed,
       isDrifting: this.isDrifting,
     };
+  }
+
+  dispose(): void {
+    disposeObject3DResources(this.group);
+    this.group.clear();
   }
 
   private buildVisual(): void {

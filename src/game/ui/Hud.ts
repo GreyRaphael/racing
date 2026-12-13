@@ -24,6 +24,19 @@ export class Hud {
   private readonly ghostTargetTime = this.require<HTMLElement>('#ghost-target-time');
   private readonly driftIndicator = this.require<HTMLElement>('#drift-indicator');
   private activeTrackId: TrackId = 'meadow';
+  private lastLap = -1;
+  private lastSpeed = -1;
+  private lastDriftLabel = '';
+  private lastDriftActive = false;
+  private lastCountdownText = '';
+  private lastCountdownHidden = true;
+  private lastPositionKey = '';
+  private lastLeaderText = '';
+  private lastGhostTargetText = '';
+  private lastGhostDeltaText = '';
+  private lastGhostDeltaClass = '';
+  private lastProgressWidth = '';
+  private lastGhostMarkerLeft = '';
 
   constructor(private readonly records: TimeTrialRecords) {}
 
@@ -33,6 +46,9 @@ export class Hud {
     this.brandMark.innerHTML = `${trackConfig.shortCode.split('•')[0].trim()} <span>•</span> ${trackConfig.shortCode.split('•')[1]?.trim() ?? '01'}`;
     this.modeLabel.textContent = `${trackConfig.name} · ${mode === 'race' ? '多人比赛' : '个人计时赛'}`;
     this.positionCard.classList.toggle('hidden', mode !== 'race');
+    this.lastLap = -1;
+    this.lastPositionKey = '';
+    this.lastGhostTargetText = '';
     this.refreshRecord(trackConfig.id);
   }
 
@@ -45,22 +61,60 @@ export class Hud {
   }
 
   update(race: RaceSystem, player: PlayerKart, ghostSystem?: GhostSystem): void {
-    this.lap.innerHTML = `${Math.min(player.lap, race.totalLaps)} <small>/ ${race.totalLaps}</small>`;
+    const clampedLap = Math.min(player.lap, race.totalLaps);
+    if (clampedLap !== this.lastLap) {
+      this.lastLap = clampedLap;
+      this.lap.innerHTML = `${clampedLap} <small>/ ${race.totalLaps}</small>`;
+    }
     this.lapTime.textContent = formatTime(race.currentLapTime);
     this.raceTime.textContent = formatTime(race.elapsedTime);
-    this.speed.textContent = Math.round(Math.abs(player.speed) * 3.6).toString();
-    this.progressFill.style.width = `${Math.round(player.progress * 1000) / 10}%`;
-    this.driftIndicator.classList.toggle('active', player.isDrifting);
-    this.driftIndicator.textContent = player.isDrifting ? 'DRIFTING' : player.isOffRoad ? 'OFF ROAD' : 'DRIFT READY';
+
+    const speedKmh = Math.round(Math.abs(player.speed) * 3.6);
+    if (speedKmh !== this.lastSpeed) {
+      this.lastSpeed = speedKmh;
+      this.speed.textContent = String(speedKmh);
+    }
+
+    const progressWidth = `${Math.round(player.progress * 1000) / 10}%`;
+    if (progressWidth !== this.lastProgressWidth) {
+      this.lastProgressWidth = progressWidth;
+      this.progressFill.style.width = progressWidth;
+    }
+
+    if (player.isDrifting !== this.lastDriftActive) {
+      this.lastDriftActive = player.isDrifting;
+      this.driftIndicator.classList.toggle('active', player.isDrifting);
+    }
+    const driftLabel = player.isDrifting ? 'DRIFTING' : player.isOffRoad ? 'OFF ROAD' : 'DRIFT READY';
+    if (driftLabel !== this.lastDriftLabel) {
+      this.lastDriftLabel = driftLabel;
+      this.driftIndicator.textContent = driftLabel;
+    }
 
     const isCountdown = race.phase === 'countdown';
-    this.countdown.classList.toggle('hidden', !isCountdown);
-    this.countdown.textContent = isCountdown ? String(race.countdownNumber) : '';
+    if (!isCountdown !== this.lastCountdownHidden) {
+      this.lastCountdownHidden = !isCountdown;
+      this.countdown.classList.toggle('hidden', !isCountdown);
+    }
+    const countdownText = isCountdown ? String(race.countdownNumber) : '';
+    if (countdownText !== this.lastCountdownText) {
+      this.lastCountdownText = countdownText;
+      this.countdown.textContent = countdownText;
+    }
 
     if (race.mode === 'race') {
-      this.position.innerHTML = `${race.playerPosition} <small>/ ${race.karts.length}</small>`;
-      const leader = race.getRanking()[0];
-      this.leaderName.textContent = `领先：${leader?.name ?? '你'}`;
+      const ranking = race.getRanking();
+      const playerPos = Math.max(1, ranking.findIndex((entry) => entry.name === player.name) + 1);
+      const posKey = `${playerPos}/${race.karts.length}`;
+      if (posKey !== this.lastPositionKey) {
+        this.lastPositionKey = posKey;
+        this.position.innerHTML = `${playerPos} <small>/ ${race.karts.length}</small>`;
+      }
+      const leaderText = `领先：${ranking[0]?.name ?? '你'}`;
+      if (leaderText !== this.lastLeaderText) {
+        this.lastLeaderText = leaderText;
+        this.leaderName.textContent = leaderText;
+      }
       this.ghostDeltaCard.classList.add('hidden');
       this.ghostProgressMarker.classList.add('hidden');
     } else if (ghostSystem && ghostSystem.enabled && ghostSystem.hasActiveGhost) {
@@ -68,23 +122,37 @@ export class Hud {
       this.ghostProgressMarker.classList.remove('hidden');
       const ghostData = ghostSystem.currentGhost;
       if (ghostData) {
-        this.ghostTargetTime.textContent = `幽灵 ${formatTime(ghostData.totalTime)}`;
+        const targetText = `幽灵 ${formatTime(ghostData.totalTime)}`;
+        if (targetText !== this.lastGhostTargetText) {
+          this.lastGhostTargetText = targetText;
+          this.ghostTargetTime.textContent = targetText;
+        }
       }
 
       const playerTotalProgress = race.getKartRaceProgress(player);
       const delta = ghostSystem.calculateDelta(playerTotalProgress, race.elapsedTime);
+      let deltaText = '±0.00s';
+      let deltaClass = '';
       if (delta !== null && race.phase === 'racing') {
         const sign = delta < 0 ? '-' : '+';
-        const formatted = `${sign}${Math.abs(delta).toFixed(2)}s`;
-        this.ghostDelta.textContent = formatted;
-        this.ghostDelta.className = delta <= 0 ? 'leading' : 'trailing';
-      } else {
-        this.ghostDelta.textContent = '±0.00s';
-        this.ghostDelta.className = '';
+        deltaText = `${sign}${Math.abs(delta).toFixed(2)}s`;
+        deltaClass = delta <= 0 ? 'leading' : 'trailing';
+      }
+      if (deltaText !== this.lastGhostDeltaText) {
+        this.lastGhostDeltaText = deltaText;
+        this.ghostDelta.textContent = deltaText;
+      }
+      if (deltaClass !== this.lastGhostDeltaClass) {
+        this.lastGhostDeltaClass = deltaClass;
+        this.ghostDelta.className = deltaClass;
       }
 
       const ghostLapProgress = ghostSystem.ghostKart.progress % 1;
-      this.ghostProgressMarker.style.left = `${Math.round(ghostLapProgress * 1000) / 10}%`;
+      const markerLeft = `${Math.round(ghostLapProgress * 1000) / 10}%`;
+      if (markerLeft !== this.lastGhostMarkerLeft) {
+        this.lastGhostMarkerLeft = markerLeft;
+        this.ghostProgressMarker.style.left = markerLeft;
+      }
     } else {
       this.ghostDeltaCard.classList.add('hidden');
       this.ghostProgressMarker.classList.add('hidden');

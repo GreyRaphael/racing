@@ -1,10 +1,22 @@
 import * as THREE from 'three';
 import { COLORS, TrackConfig } from '../constants';
 import { Track } from './Track';
+import { batchStaticMeshes, disposeObject3DResources } from './meshBatcher';
+
+export interface SceneryClearanceReport {
+  propCount: number;
+  minDistanceToCenter: number;
+  minLateralOffset: number;
+}
 
 export class Environment {
   readonly group = new THREE.Group();
   private readonly config: TrackConfig;
+  private sceneryClearance: SceneryClearanceReport = {
+    propCount: 0,
+    minDistanceToCenter: Number.POSITIVE_INFINITY,
+    minLateralOffset: Number.POSITIVE_INFINITY,
+  };
 
   constructor(private readonly track: Track) {
     this.config = track.config;
@@ -40,6 +52,32 @@ export class Environment {
       this.buildMeadowScenery();
       this.buildMeadowStartArch();
     }
+    this.computeSceneryClearance();
+    batchStaticMeshes(this.group);
+  }
+
+  getSceneryClearance(): SceneryClearanceReport {
+    return { ...this.sceneryClearance };
+  }
+
+  private computeSceneryClearance(): void {
+    // Scenery group is always added right before the start arch
+    const sceneryGroup = this.group.children[this.group.children.length - 2];
+    if (!sceneryGroup) return;
+    sceneryGroup.updateMatrixWorld(true);
+    let propCount = 0;
+    let minDistanceToCenter = Number.POSITIVE_INFINITY;
+    let minLateralOffset = Number.POSITIVE_INFINITY;
+    const worldPos = new THREE.Vector3();
+    for (const prop of sceneryGroup.children) {
+      prop.getWorldPosition(worldPos);
+      const query = this.track.getNearest2D(worldPos.x, worldPos.z);
+      propCount += 1;
+      if (query.distanceToCenter < minDistanceToCenter) minDistanceToCenter = query.distanceToCenter;
+      const absLat = Math.abs(query.lateralOffset);
+      if (absLat < minLateralOffset) minLateralOffset = absLat;
+    }
+    this.sceneryClearance = { propCount, minDistanceToCenter, minLateralOffset };
   }
 
   private buildSkyDome(): void {
@@ -74,7 +112,9 @@ export class Environment {
   }
 
   getTerrainHeight(x: number, z: number): number {
-    const query = this.track.getNearest2D(x, z);
+    const maxSlopeDist = 24.0;
+    const query = this.track.getNearest2DWithin(x, z, maxSlopeDist);
+    if (!query) return 0;
     const trackY = query.sample.position.y;
     const d = Math.abs(query.lateralOffset);
     const roadBoundary = this.track.roadHalfWidth + 1.2;
@@ -90,7 +130,6 @@ export class Environment {
 
     // 2. Rolling hills alongside the track: rise gently in the verge, then decay smoothly to base elevation
     const hillPeakDist = 9.0;
-    const maxSlopeDist = 24.0;
     if (d >= maxSlopeDist) {
       return 0;
     }
@@ -2032,13 +2071,7 @@ export class Environment {
   }
 
   dispose(): void {
-    this.group.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.geometry?.dispose();
-        if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
-        else child.material?.dispose();
-      }
-    });
+    disposeObject3DResources(this.group);
     this.group.clear();
   }
 }

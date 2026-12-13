@@ -12,10 +12,16 @@ export class Results {
   private readonly ghostBadge = this.require<HTMLElement>('#ghost-result-badge');
   private readonly ghostTitle = this.require<HTMLElement>('#ghost-result-title');
   private readonly ghostDetail = this.require<HTMLElement>('#ghost-result-detail');
+  private readonly listeners = new AbortController();
 
   constructor(onRestart: () => void, onMenu: () => void) {
-    this.require<HTMLButtonElement>('#restart-race').addEventListener('click', onRestart);
-    this.require<HTMLButtonElement>('#back-to-menu').addEventListener('click', onMenu);
+    const signal = this.listeners.signal;
+    this.require<HTMLButtonElement>('#restart-race').addEventListener('click', onRestart, { signal });
+    this.require<HTMLButtonElement>('#back-to-menu').addEventListener('click', onMenu, { signal });
+  }
+
+  dispose(): void {
+    this.listeners.abort();
   }
 
   show(
