@@ -7,6 +7,7 @@ export interface InputState {
   resetPressed: boolean;
   pausePressed: boolean;
   mutePressed: boolean;
+  useItemPressed?: boolean;
 }
 
 export class InputSystem {
@@ -19,17 +20,19 @@ export class InputSystem {
     resetPressed: false,
     pausePressed: false,
     mutePressed: false,
+    useItemPressed: false,
   };
   private readonly heldKeys = new Set<string>();
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const key = this.normalizeKey(event);
-    if (['w', 'a', 's', 'd', 'r', 'p', 'm', 'escape', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+    if (['w', 'a', 's', 'd', 'e', 'r', 'p', 'm', 'escape', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
       event.preventDefault();
     }
     if (!event.repeat) {
       if (key === 'r') this.state.resetPressed = true;
       if (key === 'escape' || key === 'p') this.state.pausePressed = true;
       if (key === 'm') this.state.mutePressed = true;
+      if (key === 'e' || key === 'shift') this.state.useItemPressed = true;
     }
     this.heldKeys.add(key);
     this.sync();
@@ -72,6 +75,12 @@ export class InputSystem {
   consumeMute(): boolean {
     const pressed = this.state.mutePressed;
     this.state.mutePressed = false;
+    return pressed;
+  }
+
+  consumeUseItem(): boolean {
+    const pressed = Boolean(this.state.useItemPressed);
+    this.state.useItemPressed = false;
     return pressed;
   }
 

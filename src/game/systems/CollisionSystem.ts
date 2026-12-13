@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLLISION_RESTITUTION, DESTROY_CLOSING_SPEED, KART_COLLISION_DISTANCE, clamp } from '../constants';
+import { COLLISION_RESTITUTION, DESTROY_CLOSING_SPEED, ITEM_CONFIG, KART_COLLISION_DISTANCE, clamp } from '../constants';
 import { Kart } from '../kart/Kart';
 import { Track } from '../track/Track';
 
@@ -18,6 +18,7 @@ export interface VehicleCollision {
   rearLateralVelocity: number;
   rearYaw: number;
   destructiveCandidate: boolean;
+  shieldRam: boolean;
 }
 
 export interface CollisionResolution {
@@ -46,17 +47,33 @@ export class CollisionSystem {
         const safeOffset = side * (this.track.fenceLimit - 0.15);
         kart.position.copy(query.sample.position).addScaledVector(query.sample.lateral, safeOffset).add(new THREE.Vector3(0, 0.23, 0));
 
-        // Reflect the world velocity against the wall normal while retaining
-        // tangential speed. This produces a soft, angled bounce instead of a
-        // hard stop or a forced reset to the track tangent.
-        const velocity = kart.getVelocity();
-        const outwardSpeed = velocity.dot(outward);
-        if (outwardSpeed > 0) {
-          const reflected = velocity.addScaledVector(outward, -outwardSpeed * (1 + COLLISION_RESTITUTION)).multiplyScalar(0.92);
-          kart.alignToVelocity(reflected, 0.3);
-          kart.setVelocity(reflected);
+        if (kart.hasShield) {
+          // Shielded fence glide: project velocity onto track tangent while preserving speed
+          const preservedSpeed = kart.speed;
+          const tangent2D = new THREE.Vector3(query.sample.tangent.x, 0, query.sample.tangent.z);
+          if (tangent2D.lengthSq() > 1e-6) {
+            tangent2D.normalize();
+            const tangentVelocity = tangent2D.multiplyScalar(preservedSpeed);
+            kart.alignToVelocity(tangentVelocity, 0.35);
+            kart.setVelocity(tangentVelocity);
+            kart.speed = preservedSpeed;
+            kart.lateralVelocity = 0;
+          } else {
+            kart.lateralVelocity = 0;
+          }
         } else {
-          kart.lateralVelocity *= -0.18;
+          // Reflect the world velocity against the wall normal while retaining
+          // tangential speed. This produces a soft, angled bounce instead of a
+          // hard stop or a forced reset to the track tangent.
+          const velocity = kart.getVelocity();
+          const outwardSpeed = velocity.dot(outward);
+          if (outwardSpeed > 0) {
+            const reflected = velocity.addScaledVector(outward, -outwardSpeed * (1 + COLLISION_RESTITUTION)).multiplyScalar(0.92);
+            kart.alignToVelocity(reflected, 0.3);
+            kart.setVelocity(reflected);
+          } else {
+            kart.lateralVelocity *= -0.18;
+          }
         }
         fenceHit = true;
       }
@@ -84,10 +101,21 @@ export class CollisionSystem {
         const rearSpeedBefore = rear.speed;
         const rearLateralVelocityBefore = rear.lateralVelocity;
         const rearYawBefore = rear.yaw;
+        const frontSpeedBefore = front.speed;
+        const frontLateralVelocityBefore = front.lateralVelocity;
+        const frontYawBefore = front.yaw;
         const impactDirection = front.position.clone().sub(rear.position).setY(0).normalize();
         const closingSpeed = rearVelocity.clone().sub(frontVelocity).dot(impactDirection);
         const rearImpact = rear.getForward().dot(impactDirection) > 0.35;
-        const destructiveCandidate = rearImpact && closingSpeed >= DESTROY_CLOSING_SPEED;
+        let destructiveCandidate = rearImpact && closingSpeed >= DESTROY_CLOSING_SPEED;
+        let shieldRam = false;
+
+        if (front.hasShield) {
+          destructiveCandidate = false;
+        } else if (rear.hasShield && rearImpact && closingSpeed >= ITEM_CONFIG.shield.ramClosingSpeed) {
+          destructiveCandidate = true;
+          shieldRam = true;
+        }
 
         // Resolve every non-destroying impact elastically. Only the component
         // along the collision normal changes; tangential drift is preserved.
@@ -104,6 +132,17 @@ export class CollisionSystem {
           b.setVelocity(velocityB);
         }
 
+        if (front.hasShield) {
+          front.speed = frontSpeedBefore;
+          front.lateralVelocity = frontLateralVelocityBefore;
+          front.yaw = frontYawBefore;
+        }
+        if (rear.hasShield) {
+          rear.speed = rearSpeedBefore;
+          rear.lateralVelocity = rearLateralVelocityBefore;
+          rear.yaw = rearYawBefore;
+        }
+
         vehicleCollisions.push({
           front,
           rear,
@@ -113,6 +152,7 @@ export class CollisionSystem {
           rearLateralVelocity: rearLateralVelocityBefore,
           rearYaw: rearYawBefore,
           destructiveCandidate,
+          shieldRam,
         });
         const aResult = results.get(a);
         const bResult = results.get(b);

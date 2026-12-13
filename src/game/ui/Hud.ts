@@ -1,4 +1,4 @@
-import { TRACK_CONFIGS, TrackConfig, TrackId, formatTime } from '../constants';
+import { ITEM_CONFIG, TRACK_CONFIGS, TrackConfig, TrackId, formatTime } from '../constants';
 import { PlayerKart } from '../kart/PlayerKart';
 import { RaceMode, RaceSystem } from '../systems/RaceSystem';
 import { GhostSystem } from '../systems/GhostSystem';
@@ -24,6 +24,10 @@ export class Hud {
   private readonly ghostDelta = this.require<HTMLElement>('#ghost-delta');
   private readonly ghostTargetTime = this.require<HTMLElement>('#ghost-target-time');
   private readonly driftIndicator = this.require<HTMLElement>('#drift-indicator');
+  private readonly itemSlot = this.require<HTMLElement>('#item-slot');
+  private readonly itemIcon = this.require<HTMLElement>('#item-icon');
+  private readonly itemName = this.require<HTMLElement>('#item-name');
+  private readonly itemStatus = this.require<HTMLElement>('#item-status');
   private readonly muteButton = this.require<HTMLButtonElement>('#mute-toggle');
   private readonly pauseButton = this.require<HTMLButtonElement>('#pause-button');
   private readonly pauseOverlay = this.require<HTMLElement>('#pause-overlay');
@@ -47,6 +51,10 @@ export class Hud {
   private lastGhostDeltaClass = '';
   private lastProgressWidth = '';
   private lastGhostMarkerLeft = '';
+  private lastItemClass = '';
+  private lastItemIcon = '';
+  private lastItemName = '';
+  private lastItemStatus = '';
 
   constructor(
     private readonly records: TimeTrialRecords,
@@ -99,6 +107,8 @@ export class Hud {
     this.startBoostBanner.classList.add('hidden');
     this.lastCountdownArmed = false;
     this.lastStartBoostBannerHidden = true;
+    this.itemSlot.classList.remove('has-nitro', 'has-shield', 'shield-active');
+    this.lastItemClass = '';
   }
 
   refreshRecord(trackId: TrackId = this.activeTrackId): void {
@@ -165,6 +175,41 @@ export class Hud {
     if (startBoostHidden !== this.lastStartBoostBannerHidden) {
       this.lastStartBoostBannerHidden = startBoostHidden;
       this.startBoostBanner.classList.toggle('hidden', startBoostHidden);
+    }
+
+    const held = player.heldItem;
+    const hasShield = player.hasShield;
+    const itemClass = `${held === 'nitro' ? 'has-nitro' : held === 'shield' ? 'has-shield' : ''}|${hasShield ? 'shield-active' : ''}`;
+    if (itemClass !== this.lastItemClass) {
+      this.lastItemClass = itemClass;
+      this.itemSlot.classList.toggle('has-nitro', held === 'nitro');
+      this.itemSlot.classList.toggle('has-shield', held === 'shield');
+      this.itemSlot.classList.toggle('shield-active', hasShield);
+    }
+    const nextIcon = held === 'nitro' ? '⚡' : held === 'shield' || hasShield ? '🛡' : '—';
+    if (nextIcon !== this.lastItemIcon) {
+      this.lastItemIcon = nextIcon;
+      this.itemIcon.textContent = nextIcon;
+    }
+    const nextName = held === 'nitro'
+      ? ITEM_CONFIG.nitro.label
+      : held === 'shield' || hasShield
+        ? ITEM_CONFIG.shield.label
+        : '空槽';
+    if (nextName !== this.lastItemName) {
+      this.lastItemName = nextName;
+      this.itemName.textContent = nextName;
+    }
+    const nextStatus = hasShield
+      ? `护盾 ${player.shieldTimer.toFixed(1)}s`
+      : held === 'nitro'
+        ? `${ITEM_CONFIG.nitro.shortLabel} · E / SHIFT`
+        : held === 'shield'
+          ? `${ITEM_CONFIG.shield.shortLabel} · E / SHIFT`
+          : '拾取赛道光球';
+    if (nextStatus !== this.lastItemStatus) {
+      this.lastItemStatus = nextStatus;
+      this.itemStatus.textContent = nextStatus;
     }
 
     if (race.mode === 'race') {

@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { TrackId } from './game/constants';
+import type { ItemType, TrackId } from './game/constants';
 
 declare global {
   interface Window {
@@ -16,6 +16,8 @@ declare global {
       getGhostStorage: (trackId?: TrackId) => unknown;
       setGhostEnabled: (enabled: boolean) => boolean;
       setCameraShakeEnabled: (enabled: boolean) => boolean;
+      givePlayerItem: (item: ItemType | null) => boolean;
+      setKartProgress: (index: number, progress: number, lateralOffset?: number, speed?: number) => boolean;
     };
   }
 }

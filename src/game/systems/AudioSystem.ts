@@ -101,6 +101,71 @@ export class AudioSystem {
   collision(): void { this.playThrottled('collision', 115, 0.1, 0.12); }
   grass(): void { this.playThrottled('grass', 82, 0.045, 0.16); }
   drift(): void { this.playThrottled('drift', 210, 0.045, 0.09); }
+  itemPickup(): void {
+    if (this.muted) return;
+    const nowSec = performance.now() / 1000;
+    if ((this.lastPlayed.get('item-pickup') ?? -Infinity) + 0.15 > nowSec) return;
+    this.lastPlayed.set('item-pickup', nowSec);
+    if (!this.context) return;
+
+    const now = this.context.currentTime;
+    const osc = this.context.createOscillator();
+    const gain = this.context.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.setValueAtTime(1320, now + 0.06);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain).connect(this.context.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+  nitro(): void {
+    if (this.muted) return;
+    const nowSec = performance.now() / 1000;
+    if ((this.lastPlayed.get('nitro') ?? -Infinity) + 0.25 > nowSec) return;
+    this.lastPlayed.set('nitro', nowSec);
+    if (!this.context) return;
+
+    const now = this.context.currentTime;
+    const osc = this.context.createOscillator();
+    const gain = this.context.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(360, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.26);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain).connect(this.context.destination);
+    osc.start(now);
+    osc.stop(now + 0.29);
+  }
+  shield(): void {
+    if (this.muted) return;
+    const nowSec = performance.now() / 1000;
+    if ((this.lastPlayed.get('shield') ?? -Infinity) + 0.25 > nowSec) return;
+    this.lastPlayed.set('shield', nowSec);
+    if (!this.context) return;
+
+    const now = this.context.currentTime;
+    const osc1 = this.context.createOscillator();
+    const osc2 = this.context.createOscillator();
+    const gain = this.context.createGain();
+    osc1.type = 'sine';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(320, now);
+    osc1.frequency.exponentialRampToValueAtTime(420, now + 0.28);
+    osc2.frequency.setValueAtTime(480, now);
+    osc2.frequency.exponentialRampToValueAtTime(640, now + 0.28);
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(this.context.destination);
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.33);
+    osc2.stop(now + 0.33);
+  }
 
   dispose(): void {
     this.stopEngine();

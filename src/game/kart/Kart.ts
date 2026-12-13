@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BoostSource, COLORS, clamp, damp, shortestAngle } from '../constants';
+import { BoostSource, COLORS, ItemType, clamp, damp, shortestAngle } from '../constants';
 import { Track } from '../track/Track';
 import { disposeObject3DResources } from '../track/meshBatcher';
 import { ExhaustFlameRig, buildKartVisual } from './kartVisual';
@@ -23,6 +23,9 @@ export interface KartDebugState {
   boostStrength: number;
   boostSource: BoostSource;
   exhaustFlameActive: boolean;
+  heldItem: ItemType | null;
+  shieldTimer: number;
+  hasShield: boolean;
 }
 
 export class Kart {
@@ -47,9 +50,14 @@ export class Kart {
   boostStrength = 0;
   boostSource: BoostSource = 'none';
   boostPadCooldown = 0;
+  heldItem: ItemType | null = null;
+  shieldTimer = 0;
   exhaustFlameActive = false;
   exhaust?: ExhaustFlameRig;
+  shieldDome?: THREE.Mesh;
+  private shieldMaterial?: THREE.MeshStandardMaterial;
   private flamePhase = 0;
+  private shieldPhase = 0;
   private recoveryTimer = 0;
   private recoveryProgress = 0;
   private recoveryLateral = 0;
@@ -66,6 +74,10 @@ export class Kart {
 
   setTrack(track: Track): void {
     this.track = track;
+  }
+
+  get hasShield(): boolean {
+    return this.shieldTimer > 0;
   }
 
   getForward(): THREE.Vector3 {
@@ -121,9 +133,12 @@ export class Kart {
     this.boostStrength = 0;
     this.boostSource = 'none';
     this.boostPadCooldown = 0;
+    this.heldItem = null;
+    this.shieldTimer = 0;
     this.exhaustFlameActive = false;
     this.group.visible = true;
     this.updateExhaustVisual(0);
+    this.updateShieldVisual(0);
   }
 
   applyBoost(duration: number, strength: number, speedBonus = 0, source: BoostSource = 'drift'): void {
@@ -150,6 +165,9 @@ export class Kart {
     }
     if (this.boostPadCooldown > 0) {
       this.boostPadCooldown = Math.max(0, this.boostPadCooldown - delta);
+    }
+    if (this.shieldTimer > 0) {
+      this.shieldTimer = Math.max(0, this.shieldTimer - delta);
     }
   }
 
@@ -199,9 +217,11 @@ export class Kart {
     this.boostTimer = 0;
     this.boostStrength = 0;
     this.boostSource = 'none';
+    this.shieldTimer = 0;
     this.exhaustFlameActive = false;
     this.group.visible = false;
     this.updateExhaustVisual(0);
+    this.updateShieldVisual(0);
   }
 
   updateRecovery(delta: number): boolean {
@@ -238,6 +258,27 @@ export class Kart {
     for (const wheel of this.wheelMeshes) wheel.rotation.x -= this.speed * Math.max(0.001, delta) * 1.5;
     this.frontWheelGroup.rotation.y = -this.steering * 0.32;
     this.updateExhaustVisual(delta);
+    this.updateShieldVisual(delta);
+  }
+
+  private updateShieldVisual(delta: number): void {
+    if (!this.shieldDome || !this.shieldMaterial) return;
+    const active = this.hasShield && !this.destroyed;
+    this.shieldDome.visible = active;
+    if (!active) return;
+
+    this.shieldPhase += delta;
+    this.shieldDome.rotation.y += delta * 1.4;
+    this.shieldDome.rotation.x = Math.sin(this.shieldPhase * 1.6) * 0.14;
+
+    if (this.shieldTimer <= 1.2) {
+      const blink = 0.5 + 0.5 * Math.sin(this.shieldPhase * 18);
+      this.shieldMaterial.opacity = 0.12 + blink * 0.24;
+      this.shieldMaterial.emissiveIntensity = 0.45 + blink * 0.55;
+    } else {
+      this.shieldMaterial.opacity = 0.28 + Math.sin(this.shieldPhase * 4) * 0.04;
+      this.shieldMaterial.emissiveIntensity = 0.7;
+    }
   }
 
   private updateExhaustVisual(delta: number): void {
@@ -294,6 +335,9 @@ export class Kart {
       boostStrength: this.boostStrength,
       boostSource: this.boostSource,
       exhaustFlameActive: this.exhaustFlameActive,
+      heldItem: this.heldItem,
+      shieldTimer: this.shieldTimer,
+      hasShield: this.hasShield,
     };
   }
 
@@ -313,5 +357,7 @@ export class Kart {
     this.wheelMeshes = parts.wheelMeshes;
     this.frontWheelGroup = parts.frontWheelGroup;
     this.exhaust = parts.exhaust;
+    this.shieldDome = parts.shieldDome;
+    this.shieldMaterial = parts.shieldMaterial;
   }
 }

@@ -12,6 +12,7 @@ export interface KartVisualPalette {
   shadowY: number;
   castShadow: boolean;
   includeExhaust?: boolean;
+  includeShield?: boolean;
 }
 
 export interface ExhaustFlameRig {
@@ -25,6 +26,8 @@ export interface KartVisualParts {
   wheelMeshes: THREE.Mesh[];
   frontWheelGroup: THREE.Group;
   exhaust?: ExhaustFlameRig;
+  shieldDome?: THREE.Mesh;
+  shieldMaterial?: THREE.MeshStandardMaterial;
 }
 
 export function buildKartVisual(targetGroup: THREE.Group, palette: KartVisualPalette): KartVisualParts {
@@ -144,5 +147,24 @@ export function buildKartVisual(targetGroup: THREE.Group, palette: KartVisualPal
     exhaust = { outerMeshes, innerMeshes, outerMaterial, innerMaterial };
   }
 
-  return { wheelMeshes, frontWheelGroup, exhaust };
+  let shieldDome: THREE.Mesh | undefined;
+  let shieldMaterial: THREE.MeshStandardMaterial | undefined;
+  if (palette.includeShield !== false) {
+    shieldMaterial = new THREE.MeshStandardMaterial({
+      color: 0x3ef0c8,
+      emissive: 0x16b898,
+      emissiveIntensity: 0.7,
+      transparent: true,
+      opacity: 0.28,
+      flatShading: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    shieldDome = new THREE.Mesh(new THREE.IcosahedronGeometry(1.52, 1), shieldMaterial);
+    shieldDome.position.set(0, 0.58, 0.05);
+    shieldDome.visible = false;
+    targetGroup.add(shieldDome);
+  }
+
+  return { wheelMeshes, frontWheelGroup, exhaust, shieldDome, shieldMaterial };
 }

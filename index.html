@@ -45,7 +45,7 @@
           </div>
 
           <button id="start-race" data-testid="start-race" class="primary-button" type="button">开始计时赛 <span>→</span></button>
-          <div class="controls-hint"><span>WASD</span> 驾驶 <span>SPACE</span> 漂移蓄力 <span>R</span> 重置 <span>ESC</span> 暂停 <span>M</span> 静音</div>
+          <div class="controls-hint"><span>WASD</span> 驾驶 <span>SPACE</span> 漂移蓄力 <span>E / SHIFT</span> 道具 <span>R</span> 重置 <span>ESC</span> 暂停 <span>M</span> 静音</div>
         </div>
         <div class="menu-record" id="menu-record">最佳总时间 — <span>暂无记录</span></div>
       </section>
@@ -81,6 +81,11 @@
             <strong id="race-time" data-testid="race-time">00:00.000</strong>
             <span id="best-lap" class="sub-value">最佳 —</span>
           </div>
+          <div id="item-slot" data-testid="item-slot" class="item-slot glass-card">
+            <span class="hud-label">ITEM · E / SHIFT</span>
+            <strong id="item-slot-main"><span id="item-icon">—</span> <span id="item-name">空槽</span></strong>
+            <span id="item-status" class="sub-value">拾取赛道光球</span>
+          </div>
           <div class="minimap-card glass-card">
             <canvas id="minimap-canvas" width="124" height="124" aria-label="赛道小地图"></canvas>
           </div>
@@ -92,7 +97,7 @@
             <span id="progress-fill"></span>
             <span id="ghost-progress-marker" data-testid="ghost-progress-marker" class="ghost-progress-marker hidden">👻</span>
           </div>
-          <div class="input-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶　<kbd>SPACE</kbd> 漂移　<kbd>R</kbd> 重置　<kbd>ESC</kbd> 暂停</div>
+          <div class="input-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶　<kbd>SPACE</kbd> 漂移　<kbd>E</kbd>/<kbd>SHIFT</kbd> 道具　<kbd>R</kbd> 重置　<kbd>ESC</kbd> 暂停</div>
           <div id="drift-indicator" data-testid="drift-indicator" class="drift-indicator">DRIFT READY</div>
         </div>
       </section>

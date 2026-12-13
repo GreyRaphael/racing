@@ -39,6 +39,29 @@ export const BOOST_PAD_CONFIG = {
   startExclusionMax: 0.94,
 } as const;
 
+export type ItemType = 'nitro' | 'shield';
+
+export const ITEM_CONFIG = {
+  orbCount: 6,
+  pickupRadius: 1.85,
+  respawnSeconds: 6.0,
+  nitro: {
+    label: '氮气瓶',
+    shortLabel: 'NITRO',
+    duration: 1.8,
+    boostStrength: 13.0,
+    speedBonus: 9.0,
+    color: 0x249bff,
+  },
+  shield: {
+    label: '能量护盾',
+    shortLabel: 'SHIELD',
+    duration: 5.0,
+    ramClosingSpeed: 1.2,
+    color: 0x3ef0c8,
+  },
+} as const;
+
 export interface TrackTheme {
   sky: number;
   skyZenith: number;
