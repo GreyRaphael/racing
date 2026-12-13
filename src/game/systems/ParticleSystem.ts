@@ -46,7 +46,9 @@ export class ParticleSystem {
       particle.mesh.scale.setScalar(0.45 + (1 - life) * 1.1);
       (particle.mesh.material as THREE.MeshBasicMaterial).opacity = life * 0.46;
     }
-    if (kart.isOffRoad || kart.isDrifting) this.spawnDust(kart);
+    if (kart.isOffRoad || kart.isDrifting || ('boostTimer' in kart && (kart as { boostTimer: number }).boostTimer > 0)) {
+      this.spawnDust(kart);
+    }
   }
 
   spawnDust(kart: Kart): void {
@@ -54,8 +56,15 @@ export class ParticleSystem {
     if (!particle) return;
     particle.mesh.visible = true;
     const material = particle.mesh.material as THREE.MeshBasicMaterial;
-    material.color.set(kart.isDrifting ? 0xffd05e : this.dustColor);
-    material.opacity = kart.isDrifting ? 0.8 : 0.45;
+    const driftTier = 'driftTier' in kart ? (kart as { driftTier: number }).driftTier : 0;
+    const boostTimer = 'boostTimer' in kart ? (kart as { boostTimer: number }).boostTimer : 0;
+    const sparkColor = boostTimer > 0
+      ? 0x4fe6ff
+      : kart.isDrifting
+        ? (driftTier === 2 ? 0x4fe6ff : driftTier === 1 ? 0xff7b29 : 0xffd05e)
+        : this.dustColor;
+    material.color.set(sparkColor);
+    material.opacity = kart.isDrifting || boostTimer > 0 ? 0.85 : 0.45;
     particle.mesh.position.set(
       kart.position.x + (Math.random() - 0.5) * 0.8,
       kart.position.y + 0.25,

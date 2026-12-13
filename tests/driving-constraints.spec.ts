@@ -64,3 +64,21 @@ test('越过护栏会被修正，R 回到最近赛道位置', async ({ page }) =
   const reset = await debugState(page);
   expect(Math.abs((reset.player as { lateralOffset: number }).lateralOffset)).toBeLessThan(0.5);
 });
+
+test('比赛支持 ESC 暂停/恢复与 M 静音切换', async ({ page }) => {
+  await startMode(page);
+  await debugAdvance(page, 4);
+  await page.keyboard.press('Escape');
+  await debugAdvance(page, 0.1);
+  await expect(page.getByTestId('pause-overlay')).toBeVisible();
+  const pausedState = await debugState(page);
+  expect(pausedState.paused).toBe(true);
+
+  await page.getByTestId('resume-race').click();
+  await expect(page.getByTestId('pause-overlay')).toBeHidden();
+  const resumedState = await debugState(page);
+  expect(resumedState.paused).toBe(false);
+
+  await page.getByTestId('mute-toggle').click();
+  await expect(page.getByTestId('mute-toggle')).toHaveAttribute('aria-pressed', 'true');
+});

@@ -1,4 +1,4 @@
-import { TrackId } from '../game/constants';
+import { TRACK_IDS, TrackId } from '../game/constants';
 
 export interface GhostFrame {
   t: number;      // 相对比赛开始经过的时间（秒，精确到毫秒）
@@ -33,10 +33,27 @@ export class GhostStorage {
       const raw = localStorage.getItem(GhostStorage.getKey(trackId));
       if (!raw) return null;
       const data = JSON.parse(raw) as GhostData;
-      if (!data || !Array.isArray(data.frames) || typeof data.totalTime !== 'number') {
+      if (
+        !data ||
+        !Array.isArray(data.frames) ||
+        data.frames.length === 0 ||
+        typeof data.totalTime !== 'number' ||
+        !Number.isFinite(data.totalTime) ||
+        data.totalTime < 0
+      ) {
         return null;
       }
-      return data;
+      const validFrames = data.frames.filter(
+        (f) =>
+          f &&
+          typeof f.t === 'number' && Number.isFinite(f.t) &&
+          typeof f.x === 'number' && Number.isFinite(f.x) &&
+          typeof f.y === 'number' && Number.isFinite(f.y) &&
+          typeof f.z === 'number' && Number.isFinite(f.z) &&
+          typeof f.progress === 'number' && Number.isFinite(f.progress),
+      );
+      if (validFrames.length === 0) return null;
+      return { ...data, frames: validFrames };
     } catch {
       return null;
     }
@@ -78,8 +95,7 @@ export class GhostStorage {
       if (trackId) {
         localStorage.removeItem(GhostStorage.getKey(trackId));
       } else {
-        const trackIds: TrackId[] = ['meadow', 'desert', 'snow', 'atoll', 'autumn', 'lava', 'sakura', 'citadel', 'crystal'];
-        trackIds.forEach((id) => localStorage.removeItem(GhostStorage.getKey(id)));
+        TRACK_IDS.forEach((id) => localStorage.removeItem(GhostStorage.getKey(id)));
       }
     } catch {
       // Storage unavailable

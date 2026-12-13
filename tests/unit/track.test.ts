@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { TRACK_CONFIGS, TrackId } from '../../src/game/constants';
 import { Track } from '../../src/game/track/Track';

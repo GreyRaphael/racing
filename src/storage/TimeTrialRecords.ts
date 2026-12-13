@@ -78,22 +78,7 @@ export class TimeTrialRecords {
     }
   }
 
-  saveResult(totalTime: number, lapTimes: number[], trackId?: TrackId): TimeTrialRecord;
-  saveResult(trackIdOrTotal: TrackId | number, totalOrLaps: number | number[], lapsOrTrack?: number[] | TrackId): TimeTrialRecord {
-    let trackId: TrackId = 'meadow';
-    let totalTime = 0;
-    let lapTimes: number[] = [];
-
-    if (typeof trackIdOrTotal === 'string') {
-      trackId = trackIdOrTotal;
-      totalTime = typeof totalOrLaps === 'number' ? totalOrLaps : 0;
-      lapTimes = Array.isArray(lapsOrTrack) ? lapsOrTrack : [];
-    } else {
-      totalTime = trackIdOrTotal;
-      lapTimes = Array.isArray(totalOrLaps) ? totalOrLaps : [];
-      if (typeof lapsOrTrack === 'string') trackId = lapsOrTrack;
-    }
-
+  saveResult(totalTime: number, lapTimes: number[], trackId: TrackId = 'meadow'): TimeTrialRecord {
     const old = this.load(trackId);
     const validLaps = lapTimes.filter(isFinitePositive).slice(0, 3);
     const bestLap = validLaps.length > 0 ? Math.min(...validLaps) : old.bestLapTime;
@@ -114,9 +99,8 @@ export class TimeTrialRecords {
 
       if (!rawStorage.tracks) rawStorage.tracks = {};
       rawStorage.tracks[trackId] = record;
-      rawStorage[trackId] = record;
 
-      // Keep root updated for meadow to retain backward compatibility
+      // Keep root updated for meadow to retain backward compatibility with legacy storage format
       if (trackId === 'meadow') {
         rawStorage.bestTotalTime = record.bestTotalTime;
         rawStorage.bestLapTime = record.bestLapTime;

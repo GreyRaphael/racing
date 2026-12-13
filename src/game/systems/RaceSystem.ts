@@ -1,8 +1,7 @@
-import { TOTAL_LAPS, TrackId, clamp, wrapProgress } from '../constants';
+import { TOTAL_LAPS, TrackId, wrapProgress } from '../constants';
 import { AiKart } from '../kart/AiKart';
 import { Kart } from '../kart/Kart';
 import { PlayerKart } from '../kart/PlayerKart';
-import { Track } from '../track/Track';
 import { TimeTrialRecord, TimeTrialRecords } from '../../storage/TimeTrialRecords';
 
 export type RaceMode = 'time-trial' | 'race';
@@ -39,7 +38,6 @@ export class RaceSystem {
   private readonly raceKarts: Kart[];
 
   constructor(
-    private track: Track,
     readonly player: PlayerKart,
     readonly ai: AiKart[],
     private readonly records: TimeTrialRecords,
@@ -54,8 +52,7 @@ export class RaceSystem {
     return this._trackId;
   }
 
-  setTrack(track: Track, trackId: TrackId): void {
-    this.track = track;
+  setTrack(trackId: TrackId): void {
     this._trackId = trackId;
   }
 
@@ -75,10 +72,19 @@ export class RaceSystem {
       kart.resetRaceState();
       kart.group.visible = mode === 'race';
     });
-    const grid = [0, -2.2, 2.2, -4.35];
+    // Staggered 2x2 F1-style starting grid in race mode; centered in time-trial
+    const grid = mode === 'race'
+      ? [
+          { progress: 0.014, lateral: -1.8 },
+          { progress: 0.010, lateral: 1.8 },
+          { progress: 0.006, lateral: -1.8 },
+          { progress: 0.002, lateral: 1.8 },
+        ]
+      : [{ progress: 0.002, lateral: 0 }];
     this.karts.forEach((kart, index) => {
       kart.resetRaceState();
-      kart.placeAt(0.002, grid[index] ?? 0);
+      const slot = grid[index] ?? { progress: 0.002, lateral: 0 };
+      kart.placeAt(slot.progress, slot.lateral);
       this.lastProgress.set(kart, kart.progress);
       this.hasLeftStart.set(kart, false);
       this.checkpointStage.set(kart, 0);

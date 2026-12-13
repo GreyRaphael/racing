@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { damp, shortestAngle } from '../constants';
-import { Track } from '../track/Track';
 import { disposeObject3DResources } from '../track/meshBatcher';
 import { GhostData, GhostFrame } from '../../storage/GhostStorage';
+import { buildKartVisual } from './kartVisual';
 
 export class GhostKart {
   readonly group = new THREE.Group();
@@ -17,18 +17,13 @@ export class GhostKart {
 
   private ghostData: GhostData | null = null;
   private cursor = 0;
-  private readonly wheelMeshes: THREE.Mesh[] = [];
-  private readonly frontWheelGroup = new THREE.Group();
-  private haloMesh!: THREE.Mesh;
+  private wheelMeshes: THREE.Mesh[] = [];
+  private frontWheelGroup = new THREE.Group();
   private haloMaterial!: THREE.MeshBasicMaterial;
 
-  constructor(protected track: Track) {
+  constructor() {
     this.buildVisual();
     this.group.visible = false;
-  }
-
-  setTrack(track: Track): void {
-    this.track = track;
   }
 
   setGhostData(data: GhostData | null): void {
@@ -135,7 +130,6 @@ export class GhostKart {
     }
     this.frontWheelGroup.rotation.y = -this.steering * 0.32;
 
-    // Subtle pulsing animation on holographic halo
     if (this.haloMaterial) {
       const pulse = 0.22 + Math.sin(performance.now() * 0.004) * 0.06;
       this.haloMaterial.opacity = pulse;
@@ -163,19 +157,13 @@ export class GhostKart {
   }
 
   private buildVisual(): void {
-    // Holographic ground glow halo
     this.haloMaterial = new THREE.MeshBasicMaterial({
       color: 0x4fe6ff,
       transparent: true,
       opacity: 0.25,
       depthWrite: false,
     });
-    this.haloMesh = new THREE.Mesh(new THREE.CircleGeometry(1.25, 16), this.haloMaterial);
-    this.haloMesh.rotation.x = -Math.PI / 2;
-    this.haloMesh.position.y = -0.2;
-    this.group.add(this.haloMesh);
 
-    // Holographic ghost chassis materials
     const ghostBodyMat = new THREE.MeshStandardMaterial({
       color: 0x4fe6ff,
       emissive: 0x1878aa,
@@ -206,46 +194,6 @@ export class GhostKart {
       roughness: 0.1,
     });
 
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.42, 2.2), ghostBodyMat);
-    chassis.position.y = 0.42;
-    this.group.add(chassis);
-
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.74, 0.96, 4), ghostBodyMat);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.set(0, 0.46, -1.2);
-    nose.scale.set(1, 0.46, 1);
-    this.group.add(nose);
-
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.52, 0.72), ghostDarkMat);
-    seat.position.set(0, 0.76, 0.28);
-    this.group.add(seat);
-
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.13, 0.11), ghostAccentMat);
-    back.position.set(0, 1.04, 0.73);
-    this.group.add(back);
-
-    const steering = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 6, 10), ghostDarkMat);
-    steering.rotation.x = Math.PI / 2;
-    steering.position.set(0, 0.96, -0.14);
-    this.group.add(steering);
-
-    this.frontWheelGroup.position.y = 0.27;
-    this.group.add(this.frontWheelGroup);
-
-    for (const x of [-0.82, 0.82]) {
-      const front = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.18, 8), ghostDarkMat);
-      front.rotation.z = Math.PI / 2;
-      front.position.set(x, 0, -0.75);
-      this.frontWheelGroup.add(front);
-      this.wheelMeshes.push(front);
-
-      const rear = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 8), ghostDarkMat);
-      rear.rotation.z = Math.PI / 2;
-      rear.position.set(x, 0, 0.78);
-      this.group.add(rear);
-      this.wheelMeshes.push(rear);
-    }
-
     const lightMaterial = new THREE.MeshStandardMaterial({
       color: 0x8ef5ff,
       emissive: 0x8ef5ff,
@@ -253,10 +201,20 @@ export class GhostKart {
       transparent: true,
       opacity: 0.85,
     });
-    for (const x of [-0.48, 0.48]) {
-      const light = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 4), lightMaterial);
-      light.position.set(x, 0.58, -1.65);
-      this.group.add(light);
-    }
+
+    const parts = buildKartVisual(this.group, {
+      body: ghostBodyMat,
+      dark: ghostDarkMat,
+      accent: ghostAccentMat,
+      wheel: ghostDarkMat,
+      light: lightMaterial,
+      shadow: this.haloMaterial,
+      shadowRadius: 1.25,
+      shadowSegments: 16,
+      shadowY: -0.2,
+      castShadow: false,
+    });
+    this.wheelMeshes = parts.wheelMeshes;
+    this.frontWheelGroup = parts.frontWheelGroup;
   }
 }

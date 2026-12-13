@@ -23,8 +23,7 @@ describe('GhostSystem interpolation, monotonic delta & storage', () => {
   });
 
   it('calculates accurate delta even when recorded frames contain non-monotonic progress dips', () => {
-    const track = new Track(TRACK_CONFIGS.meadow);
-    const ghostSystem = new GhostSystem(track);
+    const ghostSystem = new GhostSystem();
     const ghostData: GhostData = {
       trackId: 'meadow',
       totalTime: 30,
@@ -47,13 +46,12 @@ describe('GhostSystem interpolation, monotonic delta & storage', () => {
     const delta = ghostSystem.calculateDelta(0.75, 7.0);
     expect(delta).not.toBeNull();
     expect(delta!).toBeLessThan(0); // player at t=7 is faster than ghost at t=8
-    track.dispose();
   });
 
   it('interpolates GhostKart position & yaw smoothly and reports saved=false when storage quota throws', () => {
     const track = new Track(TRACK_CONFIGS.meadow);
     const player = new PlayerKart(track);
-    const ghostSystem = new GhostSystem(track);
+    const ghostSystem = new GhostSystem();
     ghostSystem.beginRace('time-trial');
 
     player.placeAt(0.1, 0);

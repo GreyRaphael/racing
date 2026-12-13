@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { clamp, shortestAngle } from '../constants';
 import { Track } from '../track/Track';
 import { Kart } from './Kart';

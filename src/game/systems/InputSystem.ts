@@ -5,6 +5,8 @@ export interface InputState {
   right: boolean;
   drift: boolean;
   resetPressed: boolean;
+  pausePressed: boolean;
+  mutePressed: boolean;
 }
 
 export class InputSystem {
@@ -15,12 +17,19 @@ export class InputSystem {
     right: false,
     drift: false,
     resetPressed: false,
+    pausePressed: false,
+    mutePressed: false,
   };
   private readonly heldKeys = new Set<string>();
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const key = this.normalizeKey(event);
-    if (['w', 'a', 's', 'd', 'r', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+    if (['w', 'a', 's', 'd', 'r', 'p', 'm', 'escape', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
       event.preventDefault();
+    }
+    if (!event.repeat) {
+      if (key === 'r') this.state.resetPressed = true;
+      if (key === 'escape' || key === 'p') this.state.pausePressed = true;
+      if (key === 'm') this.state.mutePressed = true;
     }
     this.heldKeys.add(key);
     this.sync();
@@ -54,8 +63,16 @@ export class InputSystem {
     return pressed;
   }
 
-  isHeld(key: string): boolean {
-    return this.heldKeys.has(key);
+  consumePause(): boolean {
+    const pressed = this.state.pausePressed;
+    this.state.pausePressed = false;
+    return pressed;
+  }
+
+  consumeMute(): boolean {
+    const pressed = this.state.mutePressed;
+    this.state.mutePressed = false;
+    return pressed;
   }
 
   private normalizeKey(event: KeyboardEvent): string {
@@ -69,9 +86,5 @@ export class InputSystem {
     this.state.left = this.heldKeys.has('a') || this.heldKeys.has('arrowleft');
     this.state.right = this.heldKeys.has('d') || this.heldKeys.has('arrowright');
     this.state.drift = this.heldKeys.has(' ');
-    if (this.heldKeys.has('r')) {
-      this.state.resetPressed = true;
-      this.heldKeys.delete('r');
-    }
   }
 }

@@ -1,7 +1,6 @@
 import { TrackId } from '../constants';
 import { PlayerKart } from '../kart/PlayerKart';
 import { GhostKart } from '../kart/GhostKart';
-import { Track } from '../track/Track';
 import { GhostData, GhostFrame, GhostStorage } from '../../storage/GhostStorage';
 
 export interface GhostFinishResult {
@@ -23,8 +22,8 @@ export class GhostSystem {
   private currentGhostData: GhostData | null = null;
   private monotonicProgress: number[] = [];
 
-  constructor(track: Track) {
-    this.ghostKart = new GhostKart(track);
+  constructor() {
+    this.ghostKart = new GhostKart();
     this.loadGhostForTrack('meadow');
   }
 
@@ -40,9 +39,8 @@ export class GhostSystem {
     return this.currentGhostData;
   }
 
-  setTrack(track: Track, trackId: TrackId): void {
+  setTrack(trackId: TrackId): void {
     this.activeTrackId = trackId;
-    this.ghostKart.setTrack(track);
     this.loadGhostForTrack(trackId);
   }
 

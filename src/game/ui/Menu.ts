@@ -1,24 +1,11 @@
 import { RaceMode } from '../systems/RaceSystem';
 import { TimeTrialRecords } from '../../storage/TimeTrialRecords';
 import { GhostStorage } from '../../storage/GhostStorage';
-import { TRACK_CONFIGS, TrackId, formatTime } from '../constants';
-
-const TRACK_EYEBROWS: Record<TrackId, string> = {
-  meadow: 'SUNNY MEADOW CIRCUIT',
-  desert: 'GOLDEN DUNES CIRCUIT',
-  snow: 'FROST PEAK CIRCUIT',
-  atoll: 'TROPICAL ATOLL CIRCUIT',
-  autumn: 'MAPLE VALLEY CIRCUIT',
-  lava: 'MAGMA CALDERA CIRCUIT',
-  sakura: 'CHERRY SAKURA CIRCUIT',
-  citadel: 'CLOCKWORK CITADEL CIRCUIT',
-  crystal: 'CRYSTAL CAVERNS CIRCUIT',
-};
-
-const ALL_TRACK_IDS: TrackId[] = ['meadow', 'desert', 'snow', 'atoll', 'autumn', 'lava', 'sakura', 'citadel', 'crystal'];
+import { TRACK_CONFIGS, TRACK_IDS, TrackId, formatTime } from '../constants';
 
 export class Menu {
   private readonly root = this.require<HTMLElement>('#menu-screen');
+  private readonly trackMenu = this.require<HTMLElement>('#track-menu');
   private readonly startButton = this.require<HTMLButtonElement>('#start-race');
   private readonly recordLabel = this.require<HTMLElement>('#menu-record');
   private readonly eyebrow = this.require<HTMLElement>('#menu-eyebrow');
@@ -27,6 +14,7 @@ export class Menu {
   private readonly ghostReplayRow = this.require<HTMLElement>('#ghost-replay-toggle');
   private readonly ghostStatusText = this.require<HTMLElement>('#menu-ghost-status');
   private readonly ghostToggleButton = this.require<HTMLButtonElement>('#ghost-toggle-button');
+  private readonly trackButtons = new Map<TrackId, HTMLButtonElement>();
   private mode: RaceMode = 'time-trial';
   private trackId: TrackId = 'meadow';
   private ghostEnabled = true;
@@ -45,10 +33,7 @@ export class Menu {
     timeTrial.addEventListener('click', () => this.selectMode('time-trial'), { signal });
     race.addEventListener('click', () => this.selectMode('race'), { signal });
 
-    ALL_TRACK_IDS.forEach((id) => {
-      const btn = this.require<HTMLButtonElement>(`#track-${id}`);
-      btn.addEventListener('click', () => this.selectTrack(id), { signal });
-    });
+    this.renderTrackButtons(signal);
 
     this.ghostToggleButton.addEventListener('click', () => {
       this.setGhostEnabled(!this.ghostEnabled);
@@ -83,20 +68,51 @@ export class Menu {
 
   selectTrack(trackId: TrackId): void {
     this.trackId = trackId;
-    ALL_TRACK_IDS.forEach((id) => {
-      const btn = this.require<HTMLButtonElement>(`#track-${id}`);
+    for (const [id, btn] of this.trackButtons) {
       const isCurrent = id === trackId;
       btn.classList.toggle('selected', isCurrent);
       btn.setAttribute('aria-pressed', String(isCurrent));
-    });
+    }
 
     const config = TRACK_CONFIGS[trackId];
-    this.eyebrow.textContent = TRACK_EYEBROWS[trackId] || 'RACING CIRCUIT';
+    this.eyebrow.textContent = config.eyebrow;
     this.trackName.textContent = config.name;
     this.subtitle.textContent = config.subtitle;
 
     this.refreshRecord();
     this.onSelectTrack(trackId);
+  }
+
+  private renderTrackButtons(signal: AbortSignal): void {
+    this.trackMenu.replaceChildren();
+    for (const id of TRACK_IDS) {
+      const config = TRACK_CONFIGS[id];
+      const isDefault = id === this.trackId;
+      const btn = document.createElement('button');
+      btn.id = `track-${id}`;
+      btn.dataset.testid = `track-${id}`;
+      btn.type = 'button';
+      btn.className = isDefault ? 'track-button selected' : 'track-button';
+      btn.setAttribute('aria-pressed', String(isDefault));
+      btn.style.setProperty('--track-accent', config.accentColor);
+      btn.style.setProperty('--track-accent-bg', config.accentBg);
+
+      const icon = document.createElement('span');
+      icon.className = 'track-icon';
+      icon.textContent = config.icon;
+
+      const textWrap = document.createElement('span');
+      const title = document.createElement('strong');
+      title.textContent = config.name;
+      const tag = document.createElement('small');
+      tag.textContent = config.shortTag;
+      textWrap.append(title, tag);
+
+      btn.append(icon, textWrap);
+      btn.addEventListener('click', () => this.selectTrack(id), { signal });
+      this.trackMenu.append(btn);
+      this.trackButtons.set(id, btn);
+    }
   }
 
   private selectMode(mode: RaceMode): void {

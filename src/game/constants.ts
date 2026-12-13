@@ -17,6 +17,9 @@ export interface TrackTheme {
   skyHorizon: number;
   mountainNear: number;
   mountainFar: number;
+  mountainSegments: number;
+  cloudColor: number;
+  cloudOpacity: number;
   fog: number;
   fogNear: number;
   fogFar: number;
@@ -28,6 +31,9 @@ export interface TrackTheme {
   sunlightPos: [number, number, number];
   ground: number;
   groundPatches: number;
+  groundRoughness: number;
+  patchOpacity: number;
+  patchWide: boolean;
   road: number;
   roadEdge: number;
   fence: number;
@@ -40,6 +46,11 @@ export interface TrackTheme {
 export interface TrackConfig {
   id: TrackId;
   name: string;
+  eyebrow: string;
+  icon: string;
+  shortTag: string;
+  accentColor: string;
+  accentBg: string;
   shortCode: string;
   subtitle: string;
   controls: THREE.Vector3[];
@@ -149,6 +160,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   meadow: {
     id: 'meadow',
     name: '阳光草原',
+    eyebrow: 'SUNNY MEADOW CIRCUIT',
+    icon: '🌿',
+    shortTag: '微风起伏弯道',
+    accentColor: '#5aa678',
+    accentBg: '#e7f6e5',
     shortCode: 'SMC • 01',
     subtitle: '微风、花朵与起伏弯道',
     controls: [
@@ -169,6 +185,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0xd4f0ff,
       mountainNear: 0x529a4a,
       mountainFar: 0x427672,
+      mountainSegments: 5,
+      cloudColor: 0xffffff,
+      cloudOpacity: 0.85,
       fog: 0xa8e0f6,
       fogNear: 160,
       fogFar: 480,
@@ -180,6 +199,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-35, 62, -28],
       ground: COLORS.grass,
       groundPatches: COLORS.grassLight,
+      groundRoughness: 0.95,
+      patchOpacity: 0.28,
+      patchWide: false,
       road: 0x53656b,
       roadEdge: 0xf1e8c9,
       fence: COLORS.fence,
@@ -192,6 +214,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   desert: {
     id: 'desert',
     name: '黄金沙漠',
+    eyebrow: 'GOLDEN DUNES CIRCUIT',
+    icon: '🏜️',
+    shortTag: '沙丘绿洲急弯',
+    accentColor: '#d67a3a',
+    accentBg: '#fff1e2',
     shortCode: 'GDC • 02',
     subtitle: '沙丘、仙人掌与绿洲急弯',
     controls: [
@@ -216,6 +243,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0xffe2b5,
       mountainNear: 0xba5c32,
       mountainFar: 0x8a4028,
+      mountainSegments: 4,
+      cloudColor: 0xfff0dd,
+      cloudOpacity: 0.85,
       fog: 0xfebd86,
       fogNear: 170,
       fogFar: 500,
@@ -227,6 +257,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-40, 58, -30],
       ground: COLORS.sand,
       groundPatches: COLORS.sandPatches,
+      groundRoughness: 0.95,
+      patchOpacity: 0.38,
+      patchWide: true,
       road: COLORS.desertRoad,
       roadEdge: COLORS.desertRoadEdge,
       fence: COLORS.desertFence,
@@ -239,6 +272,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   snow: {
     id: 'snow',
     name: '冰封雪原',
+    eyebrow: 'FROST PEAK CIRCUIT',
+    icon: '❄️',
+    shortTag: '冰川极地冰道',
+    accentColor: '#3b9bd6',
+    accentBg: '#e8f4fc',
     shortCode: 'FPC • 03',
     subtitle: '冰川、雪松与极地冰道',
     controls: [
@@ -265,6 +303,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0xd8edf8,
       mountainNear: 0xa2c0d8,
       mountainFar: 0x6e889a,
+      mountainSegments: 5,
+      cloudColor: 0xecf6fc,
+      cloudOpacity: 0.85,
       fog: 0x90c8ea,
       fogNear: 160,
       fogFar: 480,
@@ -276,6 +317,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-30, 65, -30],
       ground: COLORS.snowGround,
       groundPatches: COLORS.snowPatches,
+      groundRoughness: 0.88,
+      patchOpacity: 0.28,
+      patchWide: false,
       road: COLORS.snowRoad,
       roadEdge: COLORS.snowRoadEdge,
       fence: COLORS.snowFence,
@@ -288,6 +332,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   atoll: {
     id: 'atoll',
     name: '碧海环礁',
+    eyebrow: 'TROPICAL ATOLL CIRCUIT',
+    icon: '🌴',
+    shortTag: '碧海椰林栈道',
+    accentColor: '#2ba8d8',
+    accentBg: '#e6f6fc',
     shortCode: 'TAC • 04',
     subtitle: '碧海、白沙与椰林栈道',
     controls: [
@@ -310,6 +359,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0xd2f5fc,
       mountainNear: 0x3a9a72,
       mountainFar: 0x2e6d78,
+      mountainSegments: 5,
+      cloudColor: 0xffffff,
+      cloudOpacity: 0.85,
       fog: 0xa4e4f8,
       fogNear: 160,
       fogFar: 480,
@@ -321,6 +373,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-35, 65, -25],
       ground: COLORS.atollSand,
       groundPatches: COLORS.atollSandPatches,
+      groundRoughness: 0.95,
+      patchOpacity: 0.28,
+      patchWide: false,
       road: 0x505e66,
       roadEdge: 0xf8f4dc,
       fence: 0xf4ede2,
@@ -333,6 +388,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   autumn: {
     id: 'autumn',
     name: '枫叶山谷',
+    eyebrow: 'MAPLE VALLEY CIRCUIT',
+    icon: '🍂',
+    shortTag: '红枫起伏谷道',
+    accentColor: '#d97d26',
+    accentBg: '#fff3e6',
     shortCode: 'MVC • 05',
     subtitle: '红枫、暖阳与起伏谷道',
     controls: [
@@ -357,6 +417,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0xffe6be,
       mountainNear: 0xaa5a2c,
       mountainFar: 0x743c24,
+      mountainSegments: 5,
+      cloudColor: 0xffeed8,
+      cloudOpacity: 0.85,
       fog: 0xf6b57e,
       fogNear: 160,
       fogFar: 480,
@@ -368,6 +431,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-30, 58, -32],
       ground: COLORS.autumnGrass,
       groundPatches: COLORS.autumnGrassPatches,
+      groundRoughness: 0.95,
+      patchOpacity: 0.28,
+      patchWide: false,
       road: 0x4e4540,
       roadEdge: 0xf6ebd0,
       fence: 0xdeb887,
@@ -380,6 +446,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   lava: {
     id: 'lava',
     name: '熔岩裂谷',
+    eyebrow: 'MAGMA CALDERA CIRCUIT',
+    icon: '🌋',
+    shortTag: '焦土火山急弯',
+    accentColor: '#d84428',
+    accentBg: '#fbeee8',
     shortCode: 'MCC • 06',
     subtitle: '焦土、玄武岩与熔岩火山口',
     controls: [
@@ -406,6 +477,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0x8c2816,
       mountainNear: 0x463232,
       mountainFar: 0x2b1c1c,
+      mountainSegments: 6,
+      cloudColor: 0x5a3232,
+      cloudOpacity: 0.72,
       fog: 0x5e1e16,
       fogNear: 140,
       fogFar: 440,
@@ -417,6 +491,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-25, 55, -25],
       ground: 0x2c2628,
       groundPatches: 0x3e1814,
+      groundRoughness: 0.88,
+      patchOpacity: 0.45,
+      patchWide: true,
       road: 0x262325,
       roadEdge: 0xd45030,
       fence: 0x423838,
@@ -429,6 +506,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   sakura: {
     id: 'sakura',
     name: '樱花幽谷',
+    eyebrow: 'CHERRY SAKURA CIRCUIT',
+    icon: '🌸',
+    shortTag: '鸟居落樱曲径',
+    accentColor: '#e26895',
+    accentBg: '#fdf0f5',
     shortCode: 'SGC • 07',
     subtitle: '落樱、鸟居与禅意曲径',
     controls: [
@@ -454,6 +536,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0xf6e6f4,
       mountainNear: 0x788da6,
       mountainFar: 0x52657e,
+      mountainSegments: 5,
+      cloudColor: 0xfff0f6,
+      cloudOpacity: 0.85,
       fog: 0xd8d0e8,
       fogNear: 160,
       fogFar: 480,
@@ -465,6 +550,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-32, 62, -28],
       ground: COLORS.sakuraGround,
       groundPatches: COLORS.sakuraPatches,
+      groundRoughness: 0.95,
+      patchOpacity: 0.28,
+      patchWide: false,
       road: 0x484d54,
       roadEdge: 0xf6e8f0,
       fence: 0xf2ecf4,
@@ -477,6 +565,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   citadel: {
     id: 'citadel',
     name: '蒸汽古堡',
+    eyebrow: 'CLOCKWORK CITADEL CIRCUIT',
+    icon: '🏰',
+    shortTag: '齿轮古堡回廊',
+    accentColor: '#d48438',
+    accentBg: '#fdf3e8',
     shortCode: 'CCC • 08',
     subtitle: '齿轮、古堡与蒸汽回廊',
     controls: [
@@ -502,6 +595,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0xb4643c,
       mountainNear: 0x523d38,
       mountainFar: 0x342220,
+      mountainSegments: 5,
+      cloudColor: 0xd4a896,
+      cloudOpacity: 0.85,
       fog: 0x6a382c,
       fogNear: 150,
       fogFar: 460,
@@ -513,6 +609,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-30, 60, -25],
       ground: 0x483e38,
       groundPatches: 0x382e28,
+      groundRoughness: 0.88,
+      patchOpacity: 0.42,
+      patchWide: true,
       road: 0x3a3330,
       roadEdge: 0xc89254,
       fence: 0xb88048,
@@ -525,6 +624,11 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
   crystal: {
     id: 'crystal',
     name: '水晶矿洞',
+    eyebrow: 'CRYSTAL CAVERNS CIRCUIT',
+    icon: '💎',
+    shortTag: '紫晶幽邃矿道',
+    accentColor: '#9b48e2',
+    accentBg: '#f6eefc',
     shortCode: 'CCG • 09',
     subtitle: '紫晶、荧光与幽邃矿道',
     controls: [
@@ -551,6 +655,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       skyHorizon: 0x345688,
       mountainNear: 0x2c3a50,
       mountainFar: 0x1a2436,
+      mountainSegments: 6,
+      cloudColor: 0x485888,
+      cloudOpacity: 0.72,
       fog: 0x243254,
       fogNear: 140,
       fogFar: 440,
@@ -562,6 +669,9 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       sunlightPos: [-25, 65, -30],
       ground: 0x282c3c,
       groundPatches: 0x3c2a52,
+      groundRoughness: 0.88,
+      patchOpacity: 0.42,
+      patchWide: false,
       road: 0x232736,
       roadEdge: 0x68a4e8,
       fence: 0x4a5878,
@@ -572,6 +682,8 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
     },
   },
 };
+
+export const TRACK_IDS = Object.keys(TRACK_CONFIGS) as TrackId[];
 
 export const UP = new THREE.Vector3(0, 1, 0);
 

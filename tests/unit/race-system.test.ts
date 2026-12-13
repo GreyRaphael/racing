@@ -30,7 +30,7 @@ describe('RaceSystem checkpoints & progress', () => {
       new AiKart('小蓝', COLORS.blue, track, { speed: 19.5, lookahead: 0.026, steeringBias: -0.025 }),
     ];
     const records = new TimeTrialRecords();
-    const race = new RaceSystem(track, player, ai, records, 'meadow');
+    const race = new RaceSystem(player, ai, records, 'meadow');
     race.begin('time-trial');
     race.update(3.1); // finish countdown
     return { track, player, race };

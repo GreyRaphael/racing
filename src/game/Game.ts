@@ -13,6 +13,7 @@ import { RaceMode, RaceSystem } from './systems/RaceSystem';
 import { GhostFinishResult, GhostSystem } from './systems/GhostSystem';
 import { Hud } from './ui/Hud';
 import { Menu } from './ui/Menu';
+import { Minimap } from './ui/Minimap';
 import { Results } from './ui/Results';
 import { TimeTrialRecords } from '../storage/TimeTrialRecords';
 
@@ -38,6 +39,7 @@ export class Game {
   readonly cameraSystem: CameraSystem;
   readonly menu: Menu;
   readonly hud: Hud;
+  readonly minimap: Minimap;
   readonly results: Results;
   private readonly clock = new THREE.Clock();
   private hemisphereLight!: THREE.HemisphereLight;
@@ -48,11 +50,13 @@ export class Game {
   private animationFrame = 0;
   private lastPhase = 'menu';
   private lastCountdownNumber = 0;
+  private lastBoostTimer = 0;
+  private paused = false;
   private lastGhostResult: GhostFinishResult | null = null;
   private started = false;
   private readonly onResize = (): void => this.resize();
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -73,10 +77,10 @@ export class Game {
       this.scene.add(kart.group);
     }
 
-    this.ghostSystem = new GhostSystem(this.track);
+    this.ghostSystem = new GhostSystem();
     this.scene.add(this.ghostSystem.ghostKart.group);
 
-    this.race = new RaceSystem(this.track, this.player, this.ai, this.records, this.activeTrackId);
+    this.race = new RaceSystem(this.player, this.ai, this.records, this.activeTrackId);
     this.collision = new CollisionSystem(this.track);
     this.cameraSystem = new CameraSystem(this.camera);
     this.menu = new Menu(
@@ -86,7 +90,13 @@ export class Game {
       (trackId) => this.setTrack(trackId),
       (enabled) => this.ghostSystem.setEnabled(enabled),
     );
-    this.hud = new Hud(this.records);
+    this.hud = new Hud(this.records, {
+      onToggleMute: () => this.toggleMute(),
+      onTogglePause: () => this.togglePause(),
+      onRestart: () => this.startRace(this.activeMode),
+      onMenu: () => this.returnToMenu(),
+    });
+    this.minimap = new Minimap(this.hud.minimapCanvas, this.track);
     this.results = new Results(() => this.startRace(this.activeMode), () => this.returnToMenu());
     this.player.placeAt(0.002, 0);
     this.cameraSystem.snapTo(this.player);
@@ -137,9 +147,10 @@ export class Game {
     // Re-bind systems
     this.player.setTrack(this.track);
     for (const kart of this.ai) kart.setTrack(this.track);
-    this.ghostSystem.setTrack(this.track, trackId);
+    this.ghostSystem.setTrack(trackId);
     this.collision.setTrack(this.track);
-    this.race.setTrack(this.track, trackId);
+    this.race.setTrack(trackId);
+    this.minimap.setTrack(this.track);
 
     // Reset player position on new track
     this.player.resetRaceState();
@@ -152,20 +163,26 @@ export class Game {
 
   private startRace(mode: RaceMode): void {
     this.activeMode = mode;
+    this.paused = false;
+    this.hud.setPaused(false);
     this.audio.initialize();
     this.audio.resume();
     this.race.begin(mode);
     this.ghostSystem.beginRace(mode);
     this.lastGhostResult = null;
     this.lastCountdownNumber = 0;
+    this.lastBoostTimer = 0;
     this.menu.hide();
     this.results.hide();
     this.hud.show(mode, TRACK_CONFIGS[this.activeTrackId]);
     this.lastPhase = this.race.phase;
     this.hud.update(this.race, this.player, this.ghostSystem);
+    this.minimap.render(this.player, this.race.karts, this.ghostSystem.ghostKart);
   }
 
   private returnToMenu(): void {
+    this.paused = false;
+    this.hud.setPaused(false);
     this.race.phase = 'menu';
     this.audio.stopEngine();
     this.results.hide();
@@ -178,6 +195,19 @@ export class Game {
     this.cameraSystem.snapTo(this.player);
   }
 
+  private togglePause(): void {
+    if (this.race.phase !== 'racing') return;
+    this.paused = !this.paused;
+    this.hud.setPaused(this.paused);
+    if (this.paused) this.audio.stopEngine();
+  }
+
+  private toggleMute(): void {
+    const nextMuted = !this.audio.isMuted;
+    this.audio.setMuted(nextMuted);
+    this.hud.setMuted(nextMuted);
+  }
+
   private loop = (): void => {
     this.animationFrame = window.requestAnimationFrame(this.loop);
     const delta = Math.min(0.05, this.clock.getDelta());
@@ -186,6 +216,12 @@ export class Game {
   };
 
   private step(delta: number): void {
+    if (this.input.consumeMute()) this.toggleMute();
+    if (this.input.consumePause()) this.togglePause();
+    if (this.paused) return;
+
+    this.environment.update(delta);
+
     const canDrive = this.race.isDrivingAllowed();
     const allKarts = this.race.karts;
     for (const kart of allKarts) kart.collisionCooldown = Math.max(0, kart.collisionCooldown - delta);
@@ -242,6 +278,8 @@ export class Game {
         }
       }
       if (this.player.isDrifting && canDrive) this.audio.drift();
+      if (this.player.boostTimer > 0 && this.lastBoostTimer === 0) this.audio.boost();
+      this.lastBoostTimer = this.player.boostTimer;
       this.race.update(delta);
       const updatedPlayerProgress = this.race.getKartRaceProgress(this.player);
       const isGhostActive = this.race.isDrivingAllowed() || (this.player.finished && this.lastPhase === 'racing');
@@ -252,6 +290,7 @@ export class Game {
       this.cameraSystem.update(delta, this.player);
       this.updateShadowFocus();
       this.hud.update(this.race, this.player, this.ghostSystem);
+      this.minimap.render(this.player, this.race.karts, this.ghostSystem.ghostKart);
     }
 
     if (this.race.phase !== this.lastPhase) {
@@ -285,8 +324,10 @@ export class Game {
   private syncCountdownBeep(): void {
     const number = this.race.phase === 'countdown' ? this.race.countdownNumber : 0;
     if (number === this.lastCountdownNumber) return;
+    const prev = this.lastCountdownNumber;
     this.lastCountdownNumber = number;
     if (number > 0) this.audio.countdown();
+    else if (prev > 0 && this.race.phase === 'racing') this.audio.countdownGo();
   }
 
   private setupLighting(): void {
@@ -332,6 +373,8 @@ export class Game {
     window.__gameDebug = {
       getState: () => ({
         ...this.race.getDebugState(),
+        paused: this.paused,
+        muted: this.audio.isMuted,
         trackId: this.activeTrackId,
         player: this.player.getDebugState(),
         karts: this.race.karts.map((kart) => kart.getDebugState()),
@@ -397,6 +440,7 @@ export class Game {
     window.removeEventListener('resize', this.onResize);
     this.input.dispose();
     this.menu.dispose();
+    this.hud.dispose();
     this.results.dispose();
     this.player.dispose();
     for (const kart of this.ai) kart.dispose();

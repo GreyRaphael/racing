@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#8dd8f7" />
-    <title>阳光草原卡丁车</title>
+    <title>极速卡丁车 · 3D 多赛道赛车</title>
   </head>
   <body>
     <main id="app" aria-label="极速卡丁车赛车游戏">
@@ -14,47 +14,10 @@
         <div class="menu-card">
           <p class="eyebrow" id="menu-eyebrow">SUNNY MEADOW CIRCUIT</p>
           <h1 id="menu-title">极速<br /><span id="menu-track-name">阳光草原</span></h1>
-          <p class="subtitle" id="menu-subtitle">在微风、花朵和急弯之间，跑出你的最佳圈速。</p>
-          
+          <p class="subtitle" id="menu-subtitle">微风、花朵与起伏弯道</p>
+
           <div class="menu-section-label">赛道地图</div>
-          <div id="track-menu" data-testid="track-menu" class="track-menu" role="group" aria-label="选择赛道地图">
-            <button id="track-meadow" data-testid="track-meadow" class="track-button selected" type="button" aria-pressed="true">
-              <span class="track-icon">🌿</span>
-              <span><strong>阳光草原</strong><small>微风起伏弯道</small></span>
-            </button>
-            <button id="track-desert" data-testid="track-desert" class="track-button" type="button" aria-pressed="false">
-              <span class="track-icon">🏜️</span>
-              <span><strong>黄金沙漠</strong><small>沙丘绿洲急弯</small></span>
-            </button>
-            <button id="track-snow" data-testid="track-snow" class="track-button" type="button" aria-pressed="false">
-              <span class="track-icon">❄️</span>
-              <span><strong>冰封雪原</strong><small>冰川极地冰道</small></span>
-            </button>
-            <button id="track-atoll" data-testid="track-atoll" class="track-button" type="button" aria-pressed="false">
-              <span class="track-icon">🌴</span>
-              <span><strong>碧海环礁</strong><small>碧海椰林栈道</small></span>
-            </button>
-            <button id="track-autumn" data-testid="track-autumn" class="track-button" type="button" aria-pressed="false">
-              <span class="track-icon">🍂</span>
-              <span><strong>枫叶山谷</strong><small>红枫起伏谷道</small></span>
-            </button>
-            <button id="track-lava" data-testid="track-lava" class="track-button" type="button" aria-pressed="false">
-              <span class="track-icon">🌋</span>
-              <span><strong>熔岩裂谷</strong><small>焦土火山急弯</small></span>
-            </button>
-            <button id="track-sakura" data-testid="track-sakura" class="track-button" type="button" aria-pressed="false">
-              <span class="track-icon">🌸</span>
-              <span><strong>樱花幽谷</strong><small>鸟居落樱曲径</small></span>
-            </button>
-            <button id="track-citadel" data-testid="track-citadel" class="track-button" type="button" aria-pressed="false">
-              <span class="track-icon">🏰</span>
-              <span><strong>蒸汽古堡</strong><small>齿轮古堡回廊</small></span>
-            </button>
-            <button id="track-crystal" data-testid="track-crystal" class="track-button" type="button" aria-pressed="false">
-              <span class="track-icon">💎</span>
-              <span><strong>水晶矿洞</strong><small>紫晶幽邃矿道</small></span>
-            </button>
-          </div>
+          <div id="track-menu" data-testid="track-menu" class="track-menu" role="group" aria-label="选择赛道地图"></div>
 
           <div class="menu-section-label">比赛模式</div>
           <div id="mode-menu" data-testid="mode-menu" class="mode-menu" role="group" aria-label="选择比赛模式">
@@ -82,7 +45,7 @@
           </div>
 
           <button id="start-race" data-testid="start-race" class="primary-button" type="button">开始计时赛 <span>→</span></button>
-          <div class="controls-hint"><span>WASD</span> 驾驶 <span>SPACE</span> 漂移 <span>R</span> 重置</div>
+          <div class="controls-hint"><span>WASD</span> 驾驶 <span>SPACE</span> 漂移蓄力 <span>R</span> 重置 <span>ESC</span> 暂停 <span>M</span> 静音</div>
         </div>
         <div class="menu-record" id="menu-record">最佳总时间 — <span>暂无记录</span></div>
       </section>
@@ -91,7 +54,11 @@
         <div class="hud-topline">
           <div id="brand-mark" class="brand-mark">SMC <span>•</span> 01</div>
           <div id="mode-label" data-testid="mode-label">个人计时赛</div>
-          <div class="hud-status"><span class="status-dot"></span><span id="speed-value">0</span> KM/H</div>
+          <div class="hud-right-tools">
+            <button id="mute-toggle" data-testid="mute-toggle" class="hud-icon-button" type="button" aria-label="切换静音" aria-pressed="false">🔊</button>
+            <button id="pause-button" data-testid="pause-button" class="hud-icon-button" type="button" aria-label="暂停比赛">⏸</button>
+            <div class="hud-status"><span class="status-dot"></span><span id="speed-value">0</span> KM/H</div>
+          </div>
         </div>
         <div class="hud-main">
           <div class="lap-card glass-card">
@@ -114,6 +81,9 @@
             <strong id="race-time" data-testid="race-time">00:00.000</strong>
             <span id="best-lap" class="sub-value">最佳 —</span>
           </div>
+          <div class="minimap-card glass-card">
+            <canvas id="minimap-canvas" width="124" height="124" aria-label="赛道小地图"></canvas>
+          </div>
         </div>
         <div id="countdown" data-testid="countdown" class="countdown hidden" aria-live="assertive"></div>
         <div class="hud-bottom">
@@ -121,8 +91,21 @@
             <span id="progress-fill"></span>
             <span id="ghost-progress-marker" data-testid="ghost-progress-marker" class="ghost-progress-marker hidden">👻</span>
           </div>
-          <div class="input-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶　<kbd>SPACE</kbd> 漂移　<kbd>R</kbd> 重置</div>
+          <div class="input-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 驾驶　<kbd>SPACE</kbd> 漂移　<kbd>R</kbd> 重置　<kbd>ESC</kbd> 暂停</div>
           <div id="drift-indicator" data-testid="drift-indicator" class="drift-indicator">DRIFT READY</div>
+        </div>
+      </section>
+
+      <section id="pause-overlay" data-testid="pause-overlay" class="screen-layer hidden" aria-label="比赛已暂停">
+        <div class="pause-card">
+          <p class="eyebrow">PAUSED</p>
+          <h2>比赛已暂停</h2>
+          <p class="subtitle">按 ESC 或点击下方按钮继续比赛</p>
+          <div class="pause-actions">
+            <button id="resume-race" data-testid="resume-race" class="primary-button" type="button">继续比赛 <span>▶</span></button>
+            <button id="pause-restart" data-testid="pause-restart" class="secondary-button" type="button">重新开始</button>
+            <button id="pause-menu" data-testid="pause-menu" class="secondary-button" type="button">返回主菜单</button>
+          </div>
         </div>
       </section>
 

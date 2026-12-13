@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COLORS, clamp, damp, shortestAngle } from '../constants';
 import { Track } from '../track/Track';
 import { disposeObject3DResources } from '../track/meshBatcher';
+import { buildKartVisual } from './kartVisual';
 
 export interface KartDebugState {
   name: string;
@@ -42,8 +43,8 @@ export class Kart {
   private recoveryProgress = 0;
   private recoveryLateral = 0;
   finishTime: number | null = null;
-  private readonly wheelMeshes: THREE.Mesh[] = [];
-  private readonly frontWheelGroup = new THREE.Group();
+  private wheelMeshes: THREE.Mesh[] = [];
+  private frontWheelGroup = new THREE.Group();
 
   constructor(name: string, color: number, protected track: Track) {
     this.name = name;
@@ -132,8 +133,9 @@ export class Kart {
     this.position.y = damp(this.position.y, targetY, 20, delta);
 
     // Positive steering means right. With a local -Z nose, right-turning
-    // decreases the Three.js Y rotation.
-    this.yaw -= this.steering * (0.45 + Math.min(1, Math.abs(this.speed) / 15) * 1.2) * delta;
+    // decreases the Three.js Y rotation. Drifting gives a tighter cornering rate.
+    const driftTurnMultiplier = this.isDrifting ? 1.22 : 1;
+    this.yaw -= this.steering * driftTurnMultiplier * (0.45 + Math.min(1, Math.abs(this.speed) / 15) * 1.2) * delta;
     const grip = this.isDrifting ? 2.4 : 9;
     this.lateralVelocity = damp(this.lateralVelocity, 0, grip, delta);
     this.updateVisual(delta);
@@ -206,64 +208,19 @@ export class Kart {
   }
 
   private buildVisual(): void {
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(1.18, 12),
-      new THREE.MeshBasicMaterial({ color: 0x244b3b, transparent: true, opacity: 0.22, depthWrite: false }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = -0.21;
-    this.group.add(shadow);
-
-    const bodyMaterial = new THREE.MeshStandardMaterial({ color: this.color, roughness: 0.68, flatShading: true });
-    const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x243b42, roughness: 0.75, flatShading: true });
-    const accentMaterial = new THREE.MeshStandardMaterial({ color: COLORS.yellow, roughness: 0.65, flatShading: true });
-
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.42, 2.2), bodyMaterial);
-    chassis.position.y = 0.42;
-    chassis.castShadow = true;
-    this.group.add(chassis);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.74, 0.96, 4), bodyMaterial);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.set(0, 0.46, -1.2);
-    nose.scale.set(1, 0.46, 1);
-    nose.castShadow = true;
-    this.group.add(nose);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.52, 0.72), darkMaterial);
-    seat.position.set(0, 0.76, 0.28);
-    seat.castShadow = true;
-    this.group.add(seat);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.13, 0.11), accentMaterial);
-    back.position.set(0, 1.04, 0.73);
-    this.group.add(back);
-
-    const steering = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 6, 10), darkMaterial);
-    steering.rotation.x = Math.PI / 2;
-    steering.position.set(0, 0.96, -0.14);
-    this.group.add(steering);
-
-    const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x26383d, roughness: 1, flatShading: true });
-    this.frontWheelGroup.position.y = 0.27;
-    this.group.add(this.frontWheelGroup);
-    for (const x of [-0.82, 0.82]) {
-      const front = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.18, 8), wheelMaterial);
-      front.rotation.z = Math.PI / 2;
-      front.position.set(x, 0, -0.75);
-      front.castShadow = true;
-      this.frontWheelGroup.add(front);
-      this.wheelMeshes.push(front);
-      const rear = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 8), wheelMaterial);
-      rear.rotation.z = Math.PI / 2;
-      rear.position.set(x, 0, 0.78);
-      rear.castShadow = true;
-      this.group.add(rear);
-      this.wheelMeshes.push(rear);
-    }
-
-    const lightMaterial = new THREE.MeshStandardMaterial({ color: 0xfff1ac, emissive: 0x8b671e, emissiveIntensity: 0.4 });
-    for (const x of [-0.48, 0.48]) {
-      const light = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 4), lightMaterial);
-      light.position.set(x, 0.58, -1.65);
-      this.group.add(light);
-    }
+    const parts = buildKartVisual(this.group, {
+      body: new THREE.MeshStandardMaterial({ color: this.color, roughness: 0.68, flatShading: true }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x243b42, roughness: 0.75, flatShading: true }),
+      accent: new THREE.MeshStandardMaterial({ color: COLORS.yellow, roughness: 0.65, flatShading: true }),
+      wheel: new THREE.MeshStandardMaterial({ color: 0x26383d, roughness: 1, flatShading: true }),
+      light: new THREE.MeshStandardMaterial({ color: 0xfff1ac, emissive: 0x8b671e, emissiveIntensity: 0.4 }),
+      shadow: new THREE.MeshBasicMaterial({ color: 0x244b3b, transparent: true, opacity: 0.22, depthWrite: false }),
+      shadowRadius: 1.18,
+      shadowSegments: 12,
+      shadowY: -0.21,
+      castShadow: true,
+    });
+    this.wheelMeshes = parts.wheelMeshes;
+    this.frontWheelGroup = parts.frontWheelGroup;
   }
 }

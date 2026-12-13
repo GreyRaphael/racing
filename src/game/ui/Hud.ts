@@ -23,11 +23,18 @@ export class Hud {
   private readonly ghostDelta = this.require<HTMLElement>('#ghost-delta');
   private readonly ghostTargetTime = this.require<HTMLElement>('#ghost-target-time');
   private readonly driftIndicator = this.require<HTMLElement>('#drift-indicator');
+  private readonly muteButton = this.require<HTMLButtonElement>('#mute-toggle');
+  private readonly pauseButton = this.require<HTMLButtonElement>('#pause-button');
+  private readonly pauseOverlay = this.require<HTMLElement>('#pause-overlay');
+  private readonly listeners = new AbortController();
+
+  readonly minimapCanvas = this.require<HTMLCanvasElement>('#minimap-canvas');
+
   private activeTrackId: TrackId = 'meadow';
   private lastLap = -1;
   private lastSpeed = -1;
   private lastDriftLabel = '';
-  private lastDriftActive = false;
+  private lastDriftState = '';
   private lastCountdownText = '';
   private lastCountdownHidden = true;
   private lastPositionKey = '';
@@ -38,7 +45,37 @@ export class Hud {
   private lastProgressWidth = '';
   private lastGhostMarkerLeft = '';
 
-  constructor(private readonly records: TimeTrialRecords) {}
+  constructor(
+    private readonly records: TimeTrialRecords,
+    callbacks?: {
+      onToggleMute: () => void;
+      onTogglePause: () => void;
+      onRestart: () => void;
+      onMenu: () => void;
+    },
+  ) {
+    if (callbacks) {
+      const signal = this.listeners.signal;
+      this.muteButton.addEventListener('click', callbacks.onToggleMute, { signal });
+      this.pauseButton.addEventListener('click', callbacks.onTogglePause, { signal });
+      this.require<HTMLButtonElement>('#resume-race').addEventListener('click', callbacks.onTogglePause, { signal });
+      this.require<HTMLButtonElement>('#pause-restart').addEventListener('click', callbacks.onRestart, { signal });
+      this.require<HTMLButtonElement>('#pause-menu').addEventListener('click', callbacks.onMenu, { signal });
+    }
+  }
+
+  dispose(): void {
+    this.listeners.abort();
+  }
+
+  setMuted(muted: boolean): void {
+    this.muteButton.textContent = muted ? '🔇' : '🔊';
+    this.muteButton.setAttribute('aria-pressed', String(muted));
+  }
+
+  setPaused(paused: boolean): void {
+    this.pauseOverlay.classList.toggle('hidden', !paused);
+  }
 
   show(mode: RaceMode, trackConfig: TrackConfig = TRACK_CONFIGS.meadow): void {
     this.activeTrackId = trackConfig.id;
@@ -52,7 +89,10 @@ export class Hud {
     this.refreshRecord(trackConfig.id);
   }
 
-  hide(): void { this.root.classList.add('hidden'); }
+  hide(): void {
+    this.root.classList.add('hidden');
+    this.pauseOverlay.classList.add('hidden');
+  }
 
   refreshRecord(trackId: TrackId = this.activeTrackId): void {
     this.activeTrackId = trackId;
@@ -81,11 +121,19 @@ export class Hud {
       this.progressFill.style.width = progressWidth;
     }
 
-    if (player.isDrifting !== this.lastDriftActive) {
-      this.lastDriftActive = player.isDrifting;
-      this.driftIndicator.classList.toggle('active', player.isDrifting);
+    const driftState = player.boostTimer > 0 ? 'boost' : player.isDrifting ? 'active' : '';
+    if (driftState !== this.lastDriftState) {
+      this.lastDriftState = driftState;
+      this.driftIndicator.classList.toggle('active', driftState === 'active');
+      this.driftIndicator.classList.toggle('boost', driftState === 'boost');
     }
-    const driftLabel = player.isDrifting ? 'DRIFTING' : player.isOffRoad ? 'OFF ROAD' : 'DRIFT READY';
+    const driftLabel = player.boostTimer > 0
+      ? 'TURBO BOOST!'
+      : player.isDrifting
+        ? (player.driftTier === 2 ? 'SUPER DRIFT' : player.driftTier === 1 ? 'MINI DRIFT' : 'DRIFTING')
+        : player.isOffRoad
+          ? 'OFF ROAD'
+          : 'DRIFT READY';
     if (driftLabel !== this.lastDriftLabel) {
       this.lastDriftLabel = driftLabel;
       this.driftIndicator.textContent = driftLabel;
