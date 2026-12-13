@@ -7,6 +7,7 @@ import { GhostData, GhostFrame, GhostStorage } from '../../storage/GhostStorage'
 export interface GhostFinishResult {
   beatGhost: boolean;
   isNewRecord: boolean;
+  saved: boolean;
   previousBestTotal: number | null;
   improvement: number | null;
 }
@@ -20,6 +21,7 @@ export class GhostSystem {
   private recordedFrames: GhostFrame[] = [];
   private timeSinceLastRecord = 0;
   private currentGhostData: GhostData | null = null;
+  private monotonicProgress: number[] = [];
 
   constructor(track: Track) {
     this.ghostKart = new GhostKart(track);
@@ -51,9 +53,21 @@ export class GhostSystem {
 
   loadGhostForTrack(trackId: TrackId = this.activeTrackId): void {
     this.activeTrackId = trackId;
-    this.currentGhostData = this.storage.loadGhost(trackId);
-    this.ghostKart.setGhostData(this.currentGhostData);
+    this.setCurrentGhostData(this.storage.loadGhost(trackId));
     this.ghostKart.group.visible = this.enabled && this.hasActiveGhost;
+  }
+
+  private setCurrentGhostData(data: GhostData | null): void {
+    this.currentGhostData = data;
+    this.monotonicProgress = [];
+    if (data && data.frames.length > 0) {
+      let runningMax = data.frames[0].progress;
+      for (const frame of data.frames) {
+        if (frame.progress > runningMax) runningMax = frame.progress;
+        this.monotonicProgress.push(runningMax);
+      }
+    }
+    this.ghostKart.setGhostData(data);
   }
 
   beginRace(mode: string): void {
@@ -63,7 +77,14 @@ export class GhostSystem {
     this.ghostKart.group.visible = mode === 'time-trial' && this.enabled && this.hasActiveGhost;
   }
 
-  update(delta: number, raceElapsedTime: number, player: PlayerKart, isRacing: boolean, mode: string): void {
+  update(
+    delta: number,
+    raceElapsedTime: number,
+    player: PlayerKart,
+    isRacing: boolean,
+    mode: string,
+    playerRaceProgress?: number,
+  ): void {
     if (mode !== 'time-trial') {
       this.ghostKart.group.visible = false;
       return;
@@ -72,7 +93,7 @@ export class GhostSystem {
     if (this.enabled && this.hasActiveGhost) {
       this.ghostKart.group.visible = true;
       if (isRacing) {
-        this.ghostKart.playback(raceElapsedTime);
+        this.ghostKart.playback(raceElapsedTime, delta);
       }
     } else {
       this.ghostKart.group.visible = false;
@@ -83,7 +104,7 @@ export class GhostSystem {
       // Record at ~30 fps
       if (this.timeSinceLastRecord >= 0.033 || this.recordedFrames.length === 0) {
         this.timeSinceLastRecord = 0;
-        const totalProgress = (player.lap - 1) + player.progress;
+        const totalProgress = playerRaceProgress ?? ((player.lap - 1) + player.progress);
         this.recordedFrames.push({
           t: raceElapsedTime,
           x: player.position.x,
@@ -109,20 +130,21 @@ export class GhostSystem {
     }
 
     const frames = this.currentGhostData.frames;
-    if (playerRaceProgress <= frames[0].progress) {
+    const mono = this.monotonicProgress;
+    if (playerRaceProgress <= mono[0]) {
       return playerElapsedTime - frames[0].t;
     }
-    if (playerRaceProgress >= frames[frames.length - 1].progress) {
+    if (playerRaceProgress >= mono[mono.length - 1]) {
       return playerElapsedTime - frames[frames.length - 1].t;
     }
 
-    // Binary search for surrounding progress frames
+    // Binary search on monotonic progress envelope so non-monotonic frames never break lookup
     let low = 0;
-    let high = frames.length - 2;
+    let high = mono.length - 2;
     let idx = 0;
     while (low <= high) {
       const mid = (low + high) >> 1;
-      if (frames[mid].progress <= playerRaceProgress) {
+      if (mono[mid] <= playerRaceProgress) {
         idx = mid;
         low = mid + 1;
       } else {
@@ -132,8 +154,10 @@ export class GhostSystem {
 
     const f0 = frames[idx];
     const f1 = frames[idx + 1];
-    const dp = Math.max(0.00001, f1.progress - f0.progress);
-    const alpha = Math.max(0, Math.min(1, (playerRaceProgress - f0.progress) / dp));
+    const p0 = mono[idx];
+    const p1 = mono[idx + 1];
+    const dp = Math.max(0.00001, p1 - p0);
+    const alpha = Math.max(0, Math.min(1, (playerRaceProgress - p0) / dp));
     const ghostTime = f0.t + (f1.t - f0.t) * alpha;
 
     return playerElapsedTime - ghostTime;
@@ -183,14 +207,14 @@ export class GhostSystem {
         frames: this.recordedFrames,
       };
 
-      this.storage.saveGhost(newGhostData);
-      this.currentGhostData = newGhostData;
-      this.ghostKart.setGhostData(newGhostData);
+      const saved = this.storage.saveGhost(newGhostData);
+      this.setCurrentGhostData(newGhostData);
 
       const improvement = previousBestTotal !== null ? previousBestTotal - totalTime : null;
       return {
         beatGhost: true,
         isNewRecord: true,
+        saved,
         previousBestTotal,
         improvement,
       };
@@ -199,6 +223,7 @@ export class GhostSystem {
     return {
       beatGhost: false,
       isNewRecord: false,
+      saved: false,
       previousBestTotal,
       improvement: null,
     };

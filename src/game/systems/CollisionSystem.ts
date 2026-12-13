@@ -118,6 +118,20 @@ export class CollisionSystem {
         const bResult = results.get(b);
         if (aResult) aResult.vehicleHit = true;
         if (bResult) bResult.vehicleHit = true;
+
+        // Re-contain pushed karts inside guard rails and refresh track query
+        for (const collidedKart of [a, b]) {
+          const postQuery = this.track.getNearest(collidedKart.position);
+          if (this.track.isBeyondFence(postQuery.lateralOffset)) {
+            const side = Math.sign(postQuery.lateralOffset || 1);
+            const safeOffset = side * (this.track.fenceLimit - 0.15);
+            collidedKart.position
+              .copy(postQuery.sample.position)
+              .addScaledVector(postQuery.sample.lateral, safeOffset)
+              .add(new THREE.Vector3(0, 0.23, 0));
+          }
+          collidedKart.updateTrackQuery();
+        }
       }
     }
     return { results, vehicleCollisions };
@@ -134,6 +148,7 @@ export class CollisionSystem {
     kart.lateralVelocity = 0;
     kart.steering = 0;
     kart.updateTrackQuery();
+    kart.updateVisual(0);
   }
 
   forceToOffset(kart: Kart, lateralOffset: number): void {

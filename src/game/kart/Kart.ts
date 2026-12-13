@@ -107,23 +107,28 @@ export class Kart {
     this.group.visible = true;
   }
 
-  integrate(delta: number): void {
-    this.position.addScaledVector(this.getForward(), this.speed * delta);
-    this.position.addScaledVector(this.getRight(), this.lateralVelocity * delta);
-
-    // Smoothly adhere to 3D track elevation and update pitch tilt
+  integrate(delta: number, minSpeed = -8, maxSpeed = 28): void {
+    // Smoothly adhere to 3D track elevation and project slope onto kart heading
     const currentSample = this.track.getSampleAtProgress(this.progress);
-    const targetY = currentSample.position.y + 0.23;
-    this.position.y = damp(this.position.y, targetY, 20, delta);
-
-    const targetPitch = Math.atan2(currentSample.tangent.y, Math.hypot(currentSample.tangent.x, currentSample.tangent.z));
+    const forward = this.getForward();
+    const horizLen = Math.hypot(currentSample.tangent.x, currentSample.tangent.z);
+    const alignment = horizLen > 1e-5
+      ? (forward.x * currentSample.tangent.x + forward.z * currentSample.tangent.z) / horizLen
+      : 1;
+    const targetPitch = Math.atan2(currentSample.tangent.y * alignment, Math.max(1e-5, horizLen));
     this.pitch = damp(this.pitch, targetPitch, 14, delta);
 
     // Slope gravity acceleration: downhill gives acceleration, uphill adds resistance (static friction holds parked karts)
     if (Math.abs(this.speed) > 0.05) {
       const slopeAccel = -16.0 * Math.sin(this.pitch);
-      this.speed += slopeAccel * delta;
+      this.speed = clamp(this.speed + slopeAccel * delta, minSpeed, maxSpeed);
     }
+
+    this.position.addScaledVector(forward, this.speed * delta);
+    this.position.addScaledVector(this.getRight(), this.lateralVelocity * delta);
+
+    const targetY = currentSample.position.y + 0.23;
+    this.position.y = damp(this.position.y, targetY, 20, delta);
 
     // Positive steering means right. With a local -Z nose, right-turning
     // decreases the Three.js Y rotation.

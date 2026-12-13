@@ -38,16 +38,17 @@ export class AiKart extends Kart {
     // into the public positive-right steering convention.
     this.steering = clamp(-angle / 0.62 + this.profile.steeringBias, -1, 1);
 
-    const farther = this.track.getSampleAtProgress(this.progress + 0.025).tangent;
+    const farther = this.track.getSampleAtProgress(this.progress + lookahead + 0.032).tangent;
     const curveTightness = 1 - clamp(target.tangent.dot(farther), 0, 1);
     const targetSpeed = clamp(this.profile.speed - curveTightness * 29, 8, this.profile.speed);
     if (this.speed < targetSpeed) this.speed += 15 * delta;
     else this.speed -= 20 * delta;
     const rubberBand = clamp(playerProgress - (this.lap - 1 + this.progress), -0.7, 0.7);
     this.speed += rubberBand * 1.5 * delta;
-    this.speed = clamp(this.speed, 0, this.profile.speed + 2);
+    const maxSpeed = this.profile.speed + 2;
+    this.speed = clamp(this.speed, 0, maxSpeed);
     this.isDrifting = Math.abs(this.steering) > 0.72 && this.speed > 12;
-    this.integrate(delta);
+    this.integrate(delta, 0, maxSpeed);
     this.updateTrackQuery();
   }
 }

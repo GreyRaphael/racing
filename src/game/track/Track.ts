@@ -75,6 +75,28 @@ export class Track {
     };
   }
 
+  getNearest2D(x: number, z: number): TrackQuery {
+    let nearest = this.samples[0];
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const sample of this.samples) {
+      const dx = x - sample.position.x;
+      const dz = z - sample.position.z;
+      const distance = dx * dx + dz * dz;
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = sample;
+      }
+    }
+    const dx = x - nearest.position.x;
+    const dz = z - nearest.position.z;
+    const lateralOffset = dx * nearest.lateral.x + dz * nearest.lateral.z;
+    return {
+      sample: nearest,
+      lateralOffset,
+      distanceToCenter: Math.sqrt(nearestDistance),
+    };
+  }
+
   isOnRoad(lateralOffset: number): boolean {
     return Math.abs(lateralOffset) <= this.roadHalfWidth;
   }

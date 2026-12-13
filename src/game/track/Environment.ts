@@ -74,7 +74,7 @@ export class Environment {
   }
 
   getTerrainHeight(x: number, z: number): number {
-    const query = this.track.getNearest(new THREE.Vector3(x, 0, z));
+    const query = this.track.getNearest2D(x, z);
     const trackY = query.sample.position.y;
     const d = Math.abs(query.lateralOffset);
     const roadBoundary = this.track.roadHalfWidth + 1.2;
@@ -281,7 +281,7 @@ export class Environment {
   }
 
   private isClearOfTrack(position: THREE.Vector3, minClearance = 8.5): boolean {
-    const query = this.track.getNearest(position);
+    const query = this.track.getNearest2D(position.x, position.z);
     return query.distanceToCenter >= minClearance && Math.abs(query.lateralOffset) >= minClearance;
   }
 
@@ -589,7 +589,9 @@ export class Environment {
       const palmLocal = new THREE.Vector3(Math.cos(angle) * 5.5, 0, Math.sin(angle) * 5.5);
       const palmWorld = position.clone().add(palmLocal);
       if (this.isClearOfTrack(palmWorld, 8.5)) {
-        oasis.add(this.createDesertPalm(palmLocal, 1.0 + (i % 2) * 0.2));
+        const palm = this.createDesertPalm(palmWorld, 1.0 + (i % 2) * 0.2);
+        palm.position.sub(oasis.position);
+        oasis.add(palm);
       }
     }
     return oasis;
@@ -774,7 +776,7 @@ export class Environment {
       new THREE.DodecahedronGeometry(1.3, 0),
       new THREE.MeshStandardMaterial({ color: COLORS.snowRock, flatShading: true, roughness: 0.92 }),
     );
-    rock.position.y = 0.5 * scale;
+    rock.position.y = 0.5;
     rock.scale.set(1.35, 0.82, 1.15);
     rock.rotation.set(0.1, position.x * 0.07, 0.08);
     rock.castShadow = true;
@@ -785,7 +787,7 @@ export class Environment {
       new THREE.DodecahedronGeometry(1.05, 0),
       new THREE.MeshStandardMaterial({ color: COLORS.snowWhite, flatShading: true, roughness: 0.88 }),
     );
-    snowLayer.position.set(0, 0.5 * scale + 0.45, 0);
+    snowLayer.position.set(0, 0.95, 0);
     snowLayer.scale.set(1.22, 0.38, 1.05);
     snowLayer.castShadow = true;
     rockGroup.add(snowLayer);
@@ -874,7 +876,9 @@ export class Environment {
       const pineLocal = new THREE.Vector3(Math.cos(angle) * 5.6, 0, Math.sin(angle) * 5.6);
       const pineWorld = position.clone().add(pineLocal);
       if (this.isClearOfTrack(pineWorld, 8.5)) {
-        lake.add(this.createSnowPine(pineLocal, 1.0 + (i % 2) * 0.2));
+        const pine = this.createSnowPine(pineWorld, 1.0 + (i % 2) * 0.2);
+        pine.position.sub(lake.position);
+        lake.add(pine);
       }
     }
     return lake;
@@ -1048,14 +1052,14 @@ export class Environment {
     const starMat = new THREE.MeshStandardMaterial({ color: 0xeb5b5b, roughness: 0.7, flatShading: true });
 
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 0), rockMat);
-    rock.position.y = 0.45 * scale;
+    rock.position.y = 0.45;
     rock.scale.set(1.4, 0.8, 1.1);
     rock.castShadow = true;
     rockGroup.add(rock);
 
     // Starfish on rock
     const star = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.1, 5), starMat);
-    star.position.set(0.4, 0.45 * scale + 0.55, 0.3);
+    star.position.set(0.4, 1.0, 0.3);
     star.rotation.x = 0.4;
     rockGroup.add(star);
 
@@ -1086,7 +1090,9 @@ export class Environment {
       const palmLocal = new THREE.Vector3(Math.cos(angle) * 6.2, 0, Math.sin(angle) * 6.2);
       const palmWorld = position.clone().add(palmLocal);
       if (this.isClearOfTrack(palmWorld, 8.5)) {
-        basin.add(this.createPalmTree(palmLocal, 1.05 + (i % 2) * 0.15));
+        const palm = this.createPalmTree(palmWorld, 1.05 + (i % 2) * 0.15);
+        palm.position.sub(basin.position);
+        basin.add(palm);
       }
     }
     return basin;
@@ -1392,7 +1398,7 @@ export class Environment {
 
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x362c30, roughness: 0.92, flatShading: true });
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3, 0), rockMat);
-    rock.position.y = 0.5 * scale;
+    rock.position.y = 0.5;
     rock.scale.set(1.3, 1.1, 1.4);
     rock.castShadow = true;
     group.add(rock);
@@ -1556,7 +1562,7 @@ export class Environment {
     const mossMat = new THREE.MeshStandardMaterial({ color: 0x5a8a52, roughness: 0.95 });
 
     const mainRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), rockMat);
-    mainRock.position.y = 0.45 * scale;
+    mainRock.position.y = 0.45;
     mainRock.scale.set(1.4, 0.9, 1.1);
     mainRock.castShadow = true;
     group.add(mainRock);
@@ -1972,14 +1978,14 @@ export class Environment {
     });
 
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3, 0), rockMat);
-    rock.position.y = 0.5 * scale;
+    rock.position.y = 0.5;
     rock.scale.set(1.3, 1.2, 1.4);
     rock.castShadow = true;
     group.add(rock);
 
     // Small glowing shard on top
     const shard = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 6), crystalMat);
-    shard.position.set(0.3, 0.5 * scale + 1.0, 0.2);
+    shard.position.set(0.3, 1.5, 0.2);
     shard.rotation.z = 0.2;
     group.add(shard);
 

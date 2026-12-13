@@ -56,7 +56,7 @@ export class GhostKart {
     }
   }
 
-  playback(time: number): void {
+  playback(time: number, frameDelta = 0): void {
     if (!this.ghostData || this.ghostData.frames.length === 0) return;
     const frames = this.ghostData.frames;
     const totalFrames = frames.length;
@@ -64,7 +64,7 @@ export class GhostKart {
     if (time <= frames[0].t) {
       const f = frames[0];
       this.applyFrame(f);
-      this.updateVisual(0);
+      this.updateVisual(frameDelta);
       return;
     }
 
@@ -72,7 +72,7 @@ export class GhostKart {
       const f = frames[totalFrames - 1];
       this.applyFrame(f);
       this.speed = 0;
-      this.updateVisual(0);
+      this.updateVisual(frameDelta);
       return;
     }
 
@@ -112,7 +112,7 @@ export class GhostKart {
     const dist = Math.hypot(f1.x - f0.x, f1.z - f0.z);
     this.speed = dist / dt;
 
-    this.updateVisual(dt * alpha);
+    this.updateVisual(frameDelta);
   }
 
   private applyFrame(f: GhostFrame): void {

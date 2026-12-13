@@ -87,6 +87,8 @@ export class Game {
     );
     this.hud = new Hud(this.records);
     this.results = new Results(() => this.startRace(this.activeMode), () => this.returnToMenu());
+    this.player.placeAt(0.002, 0);
+    this.cameraSystem.snapTo(this.player);
     window.addEventListener('resize', this.onResize);
     this.installDebugInterface();
   }
@@ -140,7 +142,7 @@ export class Game {
     // Reset player position on new track
     this.player.resetRaceState();
     this.player.placeAt(0.002, 0);
-    this.cameraSystem.update(1 / 60, this.player);
+    this.cameraSystem.snapTo(this.player);
     this.hud.refreshRecord(trackId);
     this.menu.refreshRecord();
   }
@@ -170,6 +172,7 @@ export class Game {
     for (const kart of this.ai) kart.group.visible = false;
     this.player.resetRaceState();
     this.player.placeAt(0.002, 0);
+    this.cameraSystem.snapTo(this.player);
   }
 
   private loop = (): void => {
@@ -184,26 +187,25 @@ export class Game {
     const allKarts = this.race.karts;
     for (const kart of allKarts) kart.collisionCooldown = Math.max(0, kart.collisionCooldown - delta);
     const resetPressed = this.input.consumeReset();
-    if (resetPressed && this.race.phase !== 'menu') {
+    if (resetPressed && this.race.phase === 'racing') {
       this.collision.reset(this.player);
       this.particles.burst(this.player.position);
     }
 
     if (this.race.phase !== 'menu' && this.race.phase !== 'results') {
       this.player.update(delta, this.input.state, canDrive);
-      const playerRaceProgress = this.player.lap - 1 + this.player.progress;
+      const playerRaceProgress = this.race.getKartRaceProgress(this.player);
       if (this.race.mode === 'race') {
         for (const kart of this.ai) kart.update(delta, canDrive, playerRaceProgress);
       }
-      this.ghostSystem.update(delta, this.race.elapsedTime, this.player, this.race.phase === 'racing', this.race.mode);
 
       const collisionResolution = this.collision.resolve(allKarts);
       for (const [kart, result] of collisionResolution.results) {
         if (result.fenceHit && kart.collisionCooldown <= 0) {
           kart.collisionCooldown = 0.18;
-          this.audio.collision();
+          if (kart === this.player) this.audio.collision();
           this.particles.burst(kart.position);
-        } else if (result.grassEntered) {
+        } else if (result.grassEntered && kart === this.player) {
           this.audio.grass();
         }
       }
@@ -221,16 +223,26 @@ export class Game {
           collision.rear.yaw = collision.rearYaw;
           collision.rear.updateVisual(0);
           collision.front.destroyFor(3);
-          this.audio.collision();
+          if (collision.rear === this.player) this.audio.collision();
           this.particles.burst(collision.front.position);
-        } else if (this.player.collisionCooldown <= 0) {
-          this.player.collisionCooldown = 0.18;
-          this.audio.collision();
-          this.particles.burst(this.player.position);
+        } else {
+          const involvesPlayer = collision.front === this.player || collision.rear === this.player;
+          if (involvesPlayer && this.player.collisionCooldown <= 0) {
+            this.player.collisionCooldown = 0.18;
+            this.audio.collision();
+            this.particles.burst(this.player.position);
+          } else if (!involvesPlayer && collision.front.collisionCooldown <= 0) {
+            collision.front.collisionCooldown = 0.18;
+            collision.rear.collisionCooldown = 0.18;
+            this.particles.burst(collision.front.position);
+          }
         }
       }
       if (this.player.isDrifting && canDrive) this.audio.drift();
       this.race.update(delta);
+      const updatedPlayerProgress = this.race.getKartRaceProgress(this.player);
+      const isGhostActive = this.race.isDrivingAllowed() || (this.player.finished && this.lastPhase === 'racing');
+      this.ghostSystem.update(delta, this.race.elapsedTime, this.player, isGhostActive, this.race.mode, updatedPlayerProgress);
       this.syncCountdownBeep();
       this.audio.update(this.player.speed, this.input.state.throttle);
       this.particles.update(delta, this.player);

@@ -35,10 +35,14 @@ export class Results {
       this.ghostBadge.classList.remove('hidden');
       if (ghostResult.previousBestTotal !== null && ghostResult.improvement !== null && ghostResult.improvement > 0) {
         this.ghostTitle.textContent = '🎉 战胜幽灵车！';
-        this.ghostDetail.textContent = `原幽灵 ${formatTime(ghostResult.previousBestTotal)} · 提升 ${ghostResult.improvement.toFixed(3)}s · 纪录已更新`;
+        this.ghostDetail.textContent = ghostResult.saved
+          ? `原幽灵 ${formatTime(ghostResult.previousBestTotal)} · 提升 ${ghostResult.improvement.toFixed(3)}s · 纪录已更新`
+          : `原幽灵 ${formatTime(ghostResult.previousBestTotal)} · 提升 ${ghostResult.improvement.toFixed(3)}s · 存储空间不足，轨迹未持久化`;
       } else {
         this.ghostTitle.textContent = '🎉 创造幽灵纪录！';
-        this.ghostDetail.textContent = '幽灵车轨迹已成功保存，下局可同台对决';
+        this.ghostDetail.textContent = ghostResult.saved
+          ? '幽灵车轨迹已成功保存，下局可同台对决'
+          : '存储空间不足，幽灵车轨迹未能持久化';
       }
     } else {
       this.ghostBadge.classList.add('hidden');

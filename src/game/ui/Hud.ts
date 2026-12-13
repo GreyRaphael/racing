@@ -71,7 +71,7 @@ export class Hud {
         this.ghostTargetTime.textContent = `幽灵 ${formatTime(ghostData.totalTime)}`;
       }
 
-      const playerTotalProgress = (player.lap - 1) + player.progress;
+      const playerTotalProgress = race.getKartRaceProgress(player);
       const delta = ghostSystem.calculateDelta(playerTotalProgress, race.elapsedTime);
       if (delta !== null && race.phase === 'racing') {
         const sign = delta < 0 ? '-' : '+';

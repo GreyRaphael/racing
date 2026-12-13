@@ -33,6 +33,7 @@ export class RaceSystem {
   private _trackId: TrackId = 'meadow';
   private readonly lastProgress = new Map<Kart, number>();
   private readonly hasLeftStart = new Map<Kart, boolean>();
+  private readonly checkpointStage = new Map<Kart, number>();
   private readonly lapTimes: number[] = [];
 
   constructor(
@@ -76,6 +77,7 @@ export class RaceSystem {
       kart.placeAt(0.002, grid[index] ?? 0);
       this.lastProgress.set(kart, kart.progress);
       this.hasLeftStart.set(kart, false);
+      this.checkpointStage.set(kart, 0);
     });
   }
 
@@ -89,6 +91,7 @@ export class RaceSystem {
         this.karts.forEach((kart) => {
           this.lastProgress.set(kart, kart.progress);
           this.hasLeftStart.set(kart, false);
+          this.checkpointStage.set(kart, 0);
         });
       }
       return;
@@ -124,11 +127,21 @@ export class RaceSystem {
     return this.records.load(this._trackId).bestLapTime;
   }
 
+  getKartRaceProgress(kart: Kart): number {
+    if (kart.finished) return this.totalLaps;
+    const wrapped = wrapProgress(kart.progress);
+    // Prevent backing up slightly past the start line on lap 1 from jumping to ~0.99
+    if (kart.lap === 1 && !this.hasLeftStart.get(kart) && wrapped > 0.5) {
+      return 0;
+    }
+    return (kart.lap - 1) + wrapped;
+  }
+
   getRanking(): RankingEntry[] {
     return this.karts
       .map((kart) => ({
         name: kart.name,
-        progress: kart.finished ? this.totalLaps + 1 : (kart.lap - 1) + wrapProgress(kart.progress),
+        progress: kart.finished ? this.totalLaps + 1 : this.getKartRaceProgress(kart),
         finished: kart.finished,
         finishTime: kart.finishTime,
       }))
@@ -170,8 +183,21 @@ export class RaceSystem {
   private processLap(kart: Kart): void {
     const previous = this.lastProgress.get(kart) ?? kart.progress;
     const current = kart.progress;
-    if (current > 0.14) this.hasLeftStart.set(kart, true);
-    const crossedStart = Boolean(this.hasLeftStart.get(kart)) && previous > 0.78 && current < 0.22;
+    const stage = this.checkpointStage.get(kart) ?? 0;
+
+    if (current > 0.08 && current < 0.5) this.hasLeftStart.set(kart, true);
+
+    // Sequential 3-sector checkpoints prevent reversing over the finish line to farm laps
+    if (stage === 0 && current >= 0.2 && current < 0.55) {
+      this.checkpointStage.set(kart, 1);
+    } else if (stage === 1 && current >= 0.5 && current < 0.85) {
+      this.checkpointStage.set(kart, 2);
+    } else if (stage === 2 && current >= 0.75) {
+      this.checkpointStage.set(kart, 3);
+    }
+
+    const updatedStage = this.checkpointStage.get(kart) ?? 0;
+    const crossedStart = updatedStage === 3 && previous > 0.78 && current < 0.22;
     this.lastProgress.set(kart, current);
     if (crossedStart && !kart.finished) this.completeLap(kart);
   }
@@ -179,6 +205,8 @@ export class RaceSystem {
   private completeLap(kart: Kart): void {
     if (kart.finished) return;
     const completedLapTime = this.lapElapsedTime;
+    this.checkpointStage.set(kart, 0);
+    this.hasLeftStart.set(kart, false);
     if (kart === this.player) {
       this.lapTimes.push(completedLapTime);
       this.lapElapsedTime = 0;

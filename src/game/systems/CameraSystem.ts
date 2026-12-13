@@ -10,6 +10,15 @@ export class CameraSystem {
     this.camera.position.set(0, 9, 14);
   }
 
+  snapTo(kart: Kart): void {
+    const forward = kart.getForward();
+    this.camera.position.copy(kart.position).addScaledVector(forward, -12).add(new THREE.Vector3(0, 7.2, 0));
+    this.lookTarget.copy(kart.position).addScaledVector(forward, 14).add(new THREE.Vector3(0, 0.8, 0));
+    this.camera.lookAt(this.lookTarget);
+    this.camera.fov = 61;
+    this.camera.updateProjectionMatrix();
+  }
+
   update(delta: number, kart: Kart): void {
     const forward = kart.getForward();
     this.desiredPosition.copy(kart.position).addScaledVector(forward, -12).add(new THREE.Vector3(0, 7.2, 0));
