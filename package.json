@@ -1,7 +1,8 @@
 {
   "name": "sunny-kart-racing",
   "private": true,
-  "version": "0.1.0",
+  "packageManager": "pnpm@12.3.4",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
