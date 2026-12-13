@@ -9,8 +9,6 @@ const TIER2_CHARGE = 1.4;
 
 export class PlayerKart extends Kart {
   driftCharge = 0;
-  boostTimer = 0;
-  boostStrength = 0;
 
   constructor(track: Track) {
     super('你', 0xef624f, track);
@@ -25,8 +23,6 @@ export class PlayerKart extends Kart {
   override resetRaceState(): void {
     super.resetRaceState();
     this.driftCharge = 0;
-    this.boostTimer = 0;
-    this.boostStrength = 0;
   }
 
   update(delta: number, input: InputState, canDrive: boolean): void {
@@ -42,6 +38,8 @@ export class PlayerKart extends Kart {
       this.driftCharge = 0;
       this.boostTimer = 0;
       this.boostStrength = 0;
+      this.boostSource = 'none';
+      this.boostPadCooldown = 0;
       this.integrate(delta, -8, BASE_MAX_SPEED);
       this.speed = 0;
       this.updateTrackQuery();
@@ -53,40 +51,36 @@ export class PlayerKart extends Kart {
       this.driftCharge = Math.min(2.0, this.driftCharge + delta);
     } else if (wasDrifting && !this.isDrifting) {
       if (this.driftCharge >= TIER2_CHARGE) {
-        this.boostTimer = 1.2;
-        this.boostStrength = 8.5;
-        this.speed += 5.5;
+        this.applyBoost(1.2, 8.5, 5.5, 'drift');
       } else if (this.driftCharge >= TIER1_CHARGE) {
-        this.boostTimer = 0.75;
-        this.boostStrength = 5.5;
-        this.speed += 3.5;
+        this.applyBoost(0.75, 5.5, 3.5, 'drift');
       }
       this.driftCharge = 0;
     } else if (!this.isDrifting) {
       this.driftCharge = Math.max(0, this.driftCharge - delta * 2.5);
     }
 
-    if (this.boostTimer > 0) {
-      this.boostTimer = Math.max(0, this.boostTimer - delta);
-      if (this.boostTimer === 0) this.boostStrength = 0;
-    }
+    this.updateBoostTimers(delta);
 
+    const surface = this.track.config.surface;
     const effectiveMaxSpeed = BASE_MAX_SPEED + this.boostStrength;
 
-    if (input.throttle) this.speed += (19 + (this.boostTimer > 0 ? 10 : 0)) * delta;
+    if (input.throttle) this.speed += (19 * surface.accelMultiplier + (this.boostTimer > 0 ? 10 : 0)) * delta;
     if (input.brake) {
       if (this.speed > 0.8) this.speed -= 27 * delta;
       else this.speed -= 8 * delta;
     }
 
-    const resistance = this.isDrifting ? 0.55 : 2.1;
-    const driftTarget = this.isDrifting ? steerInput * Math.max(2, Math.abs(this.speed) * 0.42) : 0;
-    this.lateralVelocity = damp(this.lateralVelocity, driftTarget, this.isDrifting ? 4 : 11, delta);
-    if (!input.throttle && !input.brake) {
-      this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), resistance * delta);
-    } else {
-      this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), resistance * delta * 0.25);
-    }
+    const driftTarget = this.isDrifting
+      ? steerInput * Math.max(2, Math.abs(this.speed) * 0.42) * surface.driftSteerResponse
+      : 0;
+    const nonDriftGrip = 11 * (surface.lateralGrip / 9) * (this.isOffRoad ? surface.offRoadGripFactor : 1);
+    this.lateralVelocity = damp(this.lateralVelocity, driftTarget, this.isDrifting ? 4 : nonDriftGrip, delta);
+
+    const baseResistance = this.isDrifting ? 0.55 : surface.rollingDrag;
+    const offRoadDrag = this.isOffRoad ? surface.offRoadDrag : 0;
+    const drag = (!input.throttle && !input.brake ? baseResistance : baseResistance * 0.25) + offRoadDrag;
+    this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), drag * delta);
     this.speed = clamp(this.speed, -8, effectiveMaxSpeed);
     this.integrate(delta, -8, effectiveMaxSpeed);
     this.updateTrackQuery();

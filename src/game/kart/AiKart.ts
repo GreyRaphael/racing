@@ -21,11 +21,17 @@ export class AiKart extends Kart {
     if (!canDrive || this.finished) {
       this.steering = 0;
       this.speed = 0;
+      this.boostTimer = 0;
+      this.boostStrength = 0;
+      this.boostSource = 'none';
+      this.boostPadCooldown = 0;
       this.integrate(delta);
       this.speed = 0;
       this.updateTrackQuery();
       return;
     }
+
+    this.updateBoostTimers(delta);
 
     const lookahead = this.profile.lookahead + Math.min(0.035, Math.abs(this.speed) * 0.0012);
     const target = this.track.getSampleAtProgress(this.progress + lookahead);
@@ -39,12 +45,14 @@ export class AiKart extends Kart {
 
     const farther = this.track.getSampleAtProgress(this.progress + lookahead + 0.032).tangent;
     const curveTightness = 1 - clamp(target.tangent.dot(farther), 0, 1);
-    const targetSpeed = clamp(this.profile.speed - curveTightness * 29, 8, this.profile.speed);
-    if (this.speed < targetSpeed) this.speed += 15 * delta;
+    const baseTargetSpeed = clamp(this.profile.speed - curveTightness * 29, 8, this.profile.speed);
+    const targetSpeed = baseTargetSpeed + this.boostStrength;
+    const accelRate = this.boostTimer > 0 ? 25 : 15;
+    if (this.speed < targetSpeed) this.speed += accelRate * delta;
     else this.speed -= 20 * delta;
     const rubberBand = clamp(playerProgress - (this.lap - 1 + this.progress), -0.7, 0.7);
     this.speed += rubberBand * 1.5 * delta;
-    const maxSpeed = this.profile.speed + 2;
+    const maxSpeed = this.profile.speed + 2 + this.boostStrength;
     this.speed = clamp(this.speed, 0, maxSpeed);
     this.isDrifting = Math.abs(this.steering) > 0.72 && this.speed > 12;
     this.integrate(delta, 0, maxSpeed);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, DESTROY_CLOSING_SPEED, TRACK_CONFIGS, TrackConfig, TrackId } from './constants';
+import { BOOST_PAD_CONFIG, COLORS, DESTROY_CLOSING_SPEED, TRACK_CONFIGS, TrackConfig, TrackId } from './constants';
 import { Environment } from './track/Environment';
 import { Track } from './track/Track';
 import { AiKart } from './kart/AiKart';
@@ -221,6 +221,7 @@ export class Game {
     if (this.paused) return;
 
     this.environment.update(delta);
+    this.track.update(delta);
 
     const canDrive = this.race.isDrivingAllowed();
     const allKarts = this.race.karts;
@@ -236,6 +237,28 @@ export class Game {
       const playerRaceProgress = this.race.getKartRaceProgress(this.player);
       if (this.race.mode === 'race') {
         for (const kart of this.ai) kart.update(delta, canDrive, playerRaceProgress);
+      }
+
+      let playerPadBoosted = false;
+      if (canDrive) {
+        for (const kart of allKarts) {
+          if (kart.destroyed || kart.finished || kart.boostPadCooldown > 0) continue;
+          const hitPad = this.track.findBoostPadHit(kart.progress, kart.lateralOffset);
+          if (hitPad) {
+            kart.applyBoost(
+              BOOST_PAD_CONFIG.duration,
+              BOOST_PAD_CONFIG.strength,
+              BOOST_PAD_CONFIG.speedBonus,
+              'pad',
+            );
+            kart.boostPadCooldown = BOOST_PAD_CONFIG.cooldown;
+            this.particles.burst(kart.position);
+            if (kart === this.player) {
+              this.audio.boost();
+              playerPadBoosted = true;
+            }
+          }
+        }
       }
 
       const collisionResolution = this.collision.resolve(allKarts);
@@ -278,7 +301,7 @@ export class Game {
         }
       }
       if (this.player.isDrifting && canDrive) this.audio.drift();
-      if (this.player.boostTimer > 0 && this.lastBoostTimer === 0) this.audio.boost();
+      if (!playerPadBoosted && this.player.boostTimer > 0 && this.lastBoostTimer === 0) this.audio.boost();
       this.lastBoostTimer = this.player.boostTimer;
       this.race.update(delta);
       const updatedPlayerProgress = this.race.getKartRaceProgress(this.player);
@@ -376,6 +399,14 @@ export class Game {
         paused: this.paused,
         muted: this.audio.isMuted,
         trackId: this.activeTrackId,
+        surface: this.track.config.surface,
+        boostPads: this.track.boostPads.map(({ id, progress, lateralOffset, position }) => ({
+          id,
+          progress,
+          lateralOffset,
+          position: { x: position.x, y: position.y, z: position.z },
+        })),
+        turnChevrons: { count: this.track.turnChevrons.length },
         player: this.player.getDebugState(),
         karts: this.race.karts.map((kart) => kart.getDebugState()),
         ghost: this.ghostSystem.getDebugState(),

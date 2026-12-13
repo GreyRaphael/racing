@@ -11,6 +11,34 @@ export const COLLISION_RESTITUTION = 0.48;
 export const DESTROY_CLOSING_SPEED = 4.5;
 export type TrackId = 'meadow' | 'desert' | 'snow' | 'atoll' | 'autumn' | 'lava' | 'sakura' | 'citadel' | 'crystal';
 
+export type BoostSource = 'none' | 'drift' | 'pad' | 'start' | 'nitro';
+
+export type SurfaceType = 'grass' | 'sand' | 'ice' | 'stone' | 'ash' | 'crystal';
+
+export interface SurfacePhysics {
+  type: SurfaceType;
+  label: string;
+  lateralGrip: number;
+  driftGrip: number;
+  driftSteerResponse: number;
+  accelMultiplier: number;
+  rollingDrag: number;
+  offRoadDrag: number;
+  offRoadGripFactor: number;
+}
+
+export const BOOST_PAD_CONFIG = {
+  duration: 1.0,
+  strength: 9.0,
+  speedBonus: 6.0,
+  cooldown: 0.65,
+  length: 5.5,
+  width: 2.8,
+  minSpacingProgress: 0.15,
+  startExclusionMin: 0.08,
+  startExclusionMax: 0.94,
+} as const;
+
 export interface TrackTheme {
   sky: number;
   skyZenith: number;
@@ -55,6 +83,7 @@ export interface TrackConfig {
   subtitle: string;
   controls: THREE.Vector3[];
   theme: TrackTheme;
+  surface: SurfacePhysics;
 }
 
 export const COLORS = {
@@ -210,6 +239,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       marker: 0xf8f3d8,
       dustColor: 0xd8c49a,
     },
+    surface: {
+      type: 'grass',
+      label: '标准草地',
+      lateralGrip: 9.0,
+      driftGrip: 2.4,
+      driftSteerResponse: 1.0,
+      accelMultiplier: 1.0,
+      rollingDrag: 2.1,
+      offRoadDrag: 0.0,
+      offRoadGripFactor: 1.0,
+    },
   },
   desert: {
     id: 'desert',
@@ -267,6 +307,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       fenceCap: COLORS.desertCap,
       marker: 0xf7e9b8,
       dustColor: COLORS.sandDust,
+    },
+    surface: {
+      type: 'sand',
+      label: '流沙砾道',
+      lateralGrip: 7.4,
+      driftGrip: 2.0,
+      driftSteerResponse: 1.12,
+      accelMultiplier: 0.96,
+      rollingDrag: 2.35,
+      offRoadDrag: 2.2,
+      offRoadGripFactor: 0.72,
     },
   },
   snow: {
@@ -328,6 +379,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       marker: 0xf0f8ff,
       dustColor: COLORS.snowDust,
     },
+    surface: {
+      type: 'ice',
+      label: '极地冰面',
+      lateralGrip: 4.6,
+      driftGrip: 1.35,
+      driftSteerResponse: 1.28,
+      accelMultiplier: 0.93,
+      rollingDrag: 1.55,
+      offRoadDrag: 1.2,
+      offRoadGripFactor: 0.65,
+    },
   },
   atoll: {
     id: 'atoll',
@@ -383,6 +445,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       fenceCap: 0x38c2de,
       marker: 0xffffff,
       dustColor: 0xf4dc9e,
+    },
+    surface: {
+      type: 'sand',
+      label: '白沙栈道',
+      lateralGrip: 7.8,
+      driftGrip: 2.1,
+      driftSteerResponse: 1.08,
+      accelMultiplier: 0.98,
+      rollingDrag: 2.25,
+      offRoadDrag: 1.8,
+      offRoadGripFactor: 0.78,
     },
   },
   autumn: {
@@ -441,6 +514,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       fenceCap: 0xdb8232,
       marker: 0xfff5dc,
       dustColor: 0xdfaa58,
+    },
+    surface: {
+      type: 'grass',
+      label: '落叶山道',
+      lateralGrip: 8.8,
+      driftGrip: 2.3,
+      driftSteerResponse: 1.04,
+      accelMultiplier: 1.0,
+      rollingDrag: 2.1,
+      offRoadDrag: 0.8,
+      offRoadGripFactor: 0.88,
     },
   },
   lava: {
@@ -502,6 +586,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       marker: 0xffa872,
       dustColor: 0x5c241c,
     },
+    surface: {
+      type: 'ash',
+      label: '焦岩火山道',
+      lateralGrip: 10.8,
+      driftGrip: 2.8,
+      driftSteerResponse: 0.95,
+      accelMultiplier: 1.04,
+      rollingDrag: 2.0,
+      offRoadDrag: 1.5,
+      offRoadGripFactor: 0.85,
+    },
   },
   sakura: {
     id: 'sakura',
@@ -560,6 +655,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       fenceCap: 0x222222,
       marker: 0xfff8fc,
       dustColor: 0xf2cade,
+    },
+    surface: {
+      type: 'grass',
+      label: '樱林石道',
+      lateralGrip: 9.2,
+      driftGrip: 2.5,
+      driftSteerResponse: 1.0,
+      accelMultiplier: 1.0,
+      rollingDrag: 2.0,
+      offRoadDrag: 0.4,
+      offRoadGripFactor: 0.92,
     },
   },
   citadel: {
@@ -620,6 +726,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       marker: 0xffd8a0,
       dustColor: 0x8c5838,
     },
+    surface: {
+      type: 'stone',
+      label: '古堡石砖',
+      lateralGrip: 10.5,
+      driftGrip: 2.75,
+      driftSteerResponse: 0.96,
+      accelMultiplier: 1.03,
+      rollingDrag: 2.0,
+      offRoadDrag: 1.2,
+      offRoadGripFactor: 0.9,
+    },
   },
   crystal: {
     id: 'crystal',
@@ -679,6 +796,17 @@ export const TRACK_CONFIGS: Record<TrackId, TrackConfig> = {
       fenceCap: 0x4cd4f4,
       marker: 0x84d8ff,
       dustColor: 0x403868,
+    },
+    surface: {
+      type: 'crystal',
+      label: '高抓晶石道',
+      lateralGrip: 11.2,
+      driftGrip: 2.9,
+      driftSteerResponse: 0.94,
+      accelMultiplier: 1.05,
+      rollingDrag: 1.9,
+      offRoadDrag: 1.4,
+      offRoadGripFactor: 0.85,
     },
   },
 };

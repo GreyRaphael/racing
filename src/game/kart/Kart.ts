@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, clamp, damp, shortestAngle } from '../constants';
+import { BoostSource, COLORS, clamp, damp, shortestAngle } from '../constants';
 import { Track } from '../track/Track';
 import { disposeObject3DResources } from '../track/meshBatcher';
 import { buildKartVisual } from './kartVisual';
@@ -19,6 +19,9 @@ export interface KartDebugState {
   lateralVelocity: number;
   destroyed: boolean;
   finished: boolean;
+  boostTimer: number;
+  boostStrength: number;
+  boostSource: BoostSource;
 }
 
 export class Kart {
@@ -39,6 +42,10 @@ export class Kart {
   destroyed = false;
   collisionCooldown = 0;
   finished = false;
+  boostTimer = 0;
+  boostStrength = 0;
+  boostSource: BoostSource = 'none';
+  boostPadCooldown = 0;
   private recoveryTimer = 0;
   private recoveryProgress = 0;
   private recoveryLateral = 0;
@@ -106,7 +113,38 @@ export class Kart {
     this.isOffRoad = false;
     this.isDrifting = false;
     this.collisionCooldown = 0;
+    this.boostTimer = 0;
+    this.boostStrength = 0;
+    this.boostSource = 'none';
+    this.boostPadCooldown = 0;
     this.group.visible = true;
+  }
+
+  applyBoost(duration: number, strength: number, speedBonus = 0, source: BoostSource = 'drift'): void {
+    if (duration <= 0) return;
+    const prevTimer = this.boostTimer;
+    const prevStrength = this.boostStrength;
+    this.boostTimer = Math.max(prevTimer, duration);
+    this.boostStrength = Math.max(prevStrength, strength);
+    if (prevTimer <= 0 || strength >= prevStrength) {
+      this.boostSource = source;
+    }
+    if (speedBonus !== 0) {
+      this.speed += speedBonus;
+    }
+  }
+
+  updateBoostTimers(delta: number): void {
+    if (this.boostTimer > 0) {
+      this.boostTimer = Math.max(0, this.boostTimer - delta);
+      if (this.boostTimer === 0) {
+        this.boostStrength = 0;
+        this.boostSource = 'none';
+      }
+    }
+    if (this.boostPadCooldown > 0) {
+      this.boostPadCooldown = Math.max(0, this.boostPadCooldown - delta);
+    }
   }
 
   integrate(delta: number, minSpeed = -8, maxSpeed = 28): void {
@@ -136,7 +174,9 @@ export class Kart {
     // decreases the Three.js Y rotation. Drifting gives a tighter cornering rate.
     const driftTurnMultiplier = this.isDrifting ? 1.22 : 1;
     this.yaw -= this.steering * driftTurnMultiplier * (0.45 + Math.min(1, Math.abs(this.speed) / 15) * 1.2) * delta;
-    const grip = this.isDrifting ? 2.4 : 9;
+    const surface = this.track.config.surface;
+    const baseGrip = this.isDrifting ? surface.driftGrip : surface.lateralGrip;
+    const grip = this.isOffRoad ? baseGrip * surface.offRoadGripFactor : baseGrip;
     this.lateralVelocity = damp(this.lateralVelocity, 0, grip, delta);
     this.updateVisual(delta);
   }
@@ -150,6 +190,9 @@ export class Kart {
     this.speed = 0;
     this.lateralVelocity = 0;
     this.steering = 0;
+    this.boostTimer = 0;
+    this.boostStrength = 0;
+    this.boostSource = 'none';
     this.group.visible = false;
   }
 
@@ -204,6 +247,9 @@ export class Kart {
       lateralVelocity: this.lateralVelocity,
       destroyed: this.destroyed,
       finished: this.finished,
+      boostTimer: this.boostTimer,
+      boostStrength: this.boostStrength,
+      boostSource: this.boostSource,
     };
   }
 

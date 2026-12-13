@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { GRASS_FENCE_LIMIT, ROAD_HALF_WIDTH, TRACK_CONFIGS, TRACK_SAMPLE_COUNT, TrackConfig, UP, wrapProgress } from '../constants';
 import { disposeObject3DResources } from './meshBatcher';
+import {
+  BoostPadData,
+  TurnChevronData,
+  buildBoostPadsVisual,
+  buildTurnChevronsVisual,
+  computeBoostPads,
+  computeTurnChevrons,
+} from './TrackFeatures';
 
 export interface TrackSample {
   position: THREE.Vector3;
@@ -23,6 +31,9 @@ export class Track {
   readonly samples: TrackSample[] = [];
   readonly length: number;
   readonly config: TrackConfig;
+  readonly boostPads: BoostPadData[];
+  readonly turnChevrons: TurnChevronData[];
+  private readonly boostPadVisual: { update(delta: number): void };
   private readonly curve: THREE.CatmullRomCurve3;
   private readonly gridCellSize = 12;
   private readonly spatialGrid = new Map<number, number[]>();
@@ -34,6 +45,29 @@ export class Track {
     this.buildSpatialGrid();
     this.length = this.samples[this.samples.length - 1]?.distance ?? 0;
     this.buildRoad();
+    this.boostPads = computeBoostPads(this.samples, this.length);
+    this.boostPadVisual = buildBoostPadsVisual(this.boostPads, this.group);
+    this.turnChevrons = computeTurnChevrons(this.samples, this.fenceLimit);
+    buildTurnChevronsVisual(this.turnChevrons, this.group);
+  }
+
+  update(delta: number): void {
+    this.boostPadVisual.update(delta);
+  }
+
+  findBoostPadHit(progress: number, lateralOffset: number): BoostPadData | null {
+    if (this.length <= 0) return null;
+    const wrapped = wrapProgress(progress);
+    for (let i = 0; i < this.boostPads.length; i += 1) {
+      const pad = this.boostPads[i];
+      const rawDiff = Math.abs(wrapped - pad.progress);
+      const progressDist = Math.min(rawDiff, 1 - rawDiff);
+      const maxProgressDist = (pad.length * 0.5 + 0.9) / this.length;
+      if (progressDist <= maxProgressDist && Math.abs(lateralOffset - pad.lateralOffset) <= pad.width * 0.5 + 0.65) {
+        return pad;
+      }
+    }
+    return null;
   }
 
   getSampleAtProgress(progress: number): TrackSample {
